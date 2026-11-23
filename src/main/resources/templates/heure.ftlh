@@ -1,0 +1,45 @@
+<#import "layout.ftlh" as layout>
+<@layout.page title="Heure" active="heure">
+<div class="row mb-4">
+    <div class="col">
+        <h1 class="mb-1">Heure</h1>
+        <p class="text-muted mb-0">Choisissez une activité pour commencer à travailler.</p>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-6 col-md-4 col-lg-3">
+        <a href="/heure/lire?niveau=1" class="text-decoration-none">
+            <div class="card shadow-sm text-center h-100 operation-card">
+                <div class="card-body d-flex flex-column align-items-center justify-content-center">
+                    <div class="operation-icon bg-primary bg-opacity-10 text-primary">
+                        <i class="bi bi-clock"></i>
+                    </div>
+                    <h2 class="h5 mt-3 mb-0">Lire l'heure</h2>
+                    <p class="text-muted small mt-1 mb-0">les heures et les minutes</p>
+                </div>
+            </div>
+        </a>
+    </div>
+</div>
+
+<style>
+    .operation-card {
+        cursor: pointer;
+        transition: transform .15s, box-shadow .15s;
+    }
+    .operation-card:hover {
+        transform: translateY(-4px);
+        box-shadow: 0 .5rem 1rem rgba(0, 0, 0, .15) !important;
+    }
+    .operation-icon {
+        width: 72px;
+        height: 72px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 2rem;
+    }
+</style>
+</@layout.page>

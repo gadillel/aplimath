@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Primaire Maths
+Comment=Exercices de mathématiques
+Exec=__INSTALL_DIR__/run.sh
+Icon=aplimath
+Terminal=false
+Categories=Education;Math;
