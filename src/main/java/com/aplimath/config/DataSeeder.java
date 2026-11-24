@@ -27,6 +27,7 @@ public class DataSeeder {
                 topicRepository.save(new Topic("Analyse", "Limites, dérivées et intégrales"));
                 topicRepository.save(new Topic("Géométrie", "Figures, angles et transformations"));
                 topicRepository.save(new Topic("Heure", "Lire l'heure et les durées"));
+                topicRepository.save(new Topic("Physique", "Grandeurs, unités et phénomènes"));
             }
         };
     }
@@ -38,6 +39,7 @@ public class DataSeeder {
                 seedOperation(exerciceRepository, "Algèbre", "addition", additionVariants());
                 seedOperation(exerciceRepository, "Algèbre", "soustraction", soustractionVariants());
                 seedOperation(exerciceRepository, "Algèbre", "multiplication", multiplicationVariants());
+                seedOperation(exerciceRepository, "Algèbre", "division", divisionVariants());
                 seedOperation(exerciceRepository, "Géométrie", "forme", formeVariants());
                 seedOperation(exerciceRepository, "Heure", "lire", lireVariants());
             } else {
@@ -156,6 +158,7 @@ public class DataSeeder {
                 seedOperation(exerciceRepository, "Algèbre", "addition", additionVariants());
                 seedOperation(exerciceRepository, "Algèbre", "soustraction", soustractionVariants());
                 seedOperation(exerciceRepository, "Algèbre", "multiplication", multiplicationVariants());
+                seedOperation(exerciceRepository, "Algèbre", "division", divisionVariants());
                 seedOperation(exerciceRepository, "Géométrie", "forme", formeVariants());
                 seedOperation(exerciceRepository, "Heure", "lire", lireVariants());
             }
@@ -220,6 +223,14 @@ public class DataSeeder {
                 {"libre", "chrono 6s", "chrono 4s", "chrono 2s", "marathon"},
                 {"libre", "chrono 60s", "chrono 50s", "chrono 40s", "marathon"},
                 {"libre", "chrono 6s", "chrono 4s", "chrono 2s", "marathon"}
+        };
+    }
+
+    private String[][] divisionVariants() {
+        return new String[][]{
+                {"libre", "chrono 8s", "chrono 6s", "chrono 4s", "marathon"},
+                {"libre", "chrono 30s", "chrono 25s", "chrono 20s", "marathon"},
+                {"libre", "chrono 50s", "chrono 40s", "chrono 30s", "marathon"}
         };
     }
 

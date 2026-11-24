@@ -1,0 +1,20 @@
+PRIMAIRE MATHS (Aplimath) - installation sur Fedora depuis cette clé USB
+=========================================================================
+
+Rien à télécharger : Java est inclus. Pas besoin d'être administrateur.
+
+Installer ou mettre à jour
+  1. Brancher la clé, ouvrir un terminal.
+  2. Taper « bash », un espace, puis glisser le fichier installer.sh
+     dans le terminal, et appuyer sur Entrée. Par exemple :
+        bash /run/media/$USER/MACLE/aplimath/installer.sh
+  3. Lancer « Primaire Maths » depuis le menu des applications.
+     Le navigateur s'ouvre sur http://localhost:8080
+
+Une mise à jour conserve les comptes, les scores et les avatars
+(dossier ~/.local/share/aplimath/data).
+
+Arrêter le serveur : clic droit sur l'icône > « Arrêter Primaire Maths ».
+
+Désinstaller (les données sont conservées) :
+  bash /run/media/$USER/MACLE/aplimath/installer.sh --desinstaller

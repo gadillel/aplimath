@@ -59,6 +59,11 @@
                 </a>
             </li>
             <li class="nav-item">
+                <a class="nav-link ${(active == 'physique')?then('active', '')}" href="/physique">
+                    <i class="bi bi-lightning-charge-fill me-2"></i>Physique
+                </a>
+            </li>
+            <li class="nav-item">
                 <a class="nav-link ${(active == 'statistique')?then('active', '')}" href="#">
                     <i class="bi bi-bar-chart-fill me-2"></i>Statistique
                 </a>

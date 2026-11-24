@@ -120,22 +120,33 @@ public class WebController {
             stat.put("niveau1", exercice.getNiveau1());
             stat.put("niveau2", exercice.getNiveau2());
             stat.put("niveau3", exercice.getNiveau3());
+            // En marathon, le score est un nombre de bonnes réponses (sans maximum), pas une note sur 10.
+            stat.put("marathon", isMarathon(exercice));
             stat.put("best", s.stream().mapToInt(Score::getScore).max().orElse(0));
             stat.put("attempts", s.size());
             stat.put("average", Math.round(s.stream().mapToInt(Score::getScore).average().orElse(0)));
             exercicesStats.add(stat);
         }
+        List<Score> notesSur10 = scores.stream().filter(sc -> !isMarathon(sc.getExercice())).toList();
+        List<Score> marathons = scores.stream().filter(sc -> isMarathon(sc.getExercice())).toList();
         model.addAttribute("exercicesStats", exercicesStats);
         model.addAttribute("totalAttempts", scores.size());
         model.addAttribute("totalExercices", byExercice.size());
-        model.addAttribute("bestScore", scores.stream().mapToInt(Score::getScore).max().orElse(0));
-        model.addAttribute("averageScore", Math.round(scores.stream().mapToInt(Score::getScore).average().orElse(0)));
+        model.addAttribute("hasNotes", !notesSur10.isEmpty());
+        model.addAttribute("bestScore", notesSur10.stream().mapToInt(Score::getScore).max().orElse(0));
+        model.addAttribute("averageScore", Math.round(notesSur10.stream().mapToInt(Score::getScore).average().orElse(0)));
+        model.addAttribute("hasMarathon", !marathons.isEmpty());
+        model.addAttribute("bestMarathon", marathons.stream().mapToInt(Score::getScore).max().orElse(0));
         model.addAttribute("lastActivity", scores.isEmpty() ? null : scores.get(0).getDate()
                 .format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")));
         model.addAttribute("userLogin", session.getAttribute("userLogin"));
         model.addAttribute("userPrenom", session.getAttribute("userPrenom"));
         model.addAttribute("userLogo", session.getAttribute("userLogo"));
         return "index";
+    }
+
+    private static boolean isMarathon(Exercice exercice) {
+        return "marathon".equals(exercice.getNiveau3());
     }
 
     @GetMapping("/algebre")
@@ -206,6 +217,20 @@ public class WebController {
     public String multiplication(@RequestParam(required = false) Integer niveau,
                                  Model model, HttpSession session) {
         return operationPage("Algèbre", "multiplication", niveau, model, session);
+    }
+
+    @GetMapping("/algebre/division")
+    public String division(@RequestParam(required = false) Integer niveau,
+                           Model model, HttpSession session) {
+        return operationPage("Algèbre", "division", niveau, model, session);
+    }
+
+    @GetMapping("/physique")
+    public String physique(Model model, HttpSession session) {
+        model.addAttribute("userLogin", session.getAttribute("userLogin"));
+        model.addAttribute("userPrenom", session.getAttribute("userPrenom"));
+        model.addAttribute("userLogo", session.getAttribute("userLogo"));
+        return "physique";
     }
 
     @GetMapping("/geometrie")
@@ -293,6 +318,14 @@ public class WebController {
         return saveChrono("multiplication", id, duree, niveau, session);
     }
 
+    @PostMapping("/algebre/division/chrono/{id}")
+    public String saveChronoDivision(@PathVariable Long id,
+                                     @RequestParam int duree,
+                                     @RequestParam(required = false, defaultValue = "1") int niveau,
+                                     HttpSession session) {
+        return saveChrono("division", id, duree, niveau, session);
+    }
+
     private String saveChrono(String operation, Long id, int duree, int niveau, HttpSession session) {
         String login = (String) session.getAttribute("userLogin");
         String back = "redirect:/algebre/" + operation + "?niveau=" + (niveau >= 1 && niveau <= 3 ? niveau : 1);
@@ -347,6 +380,15 @@ public class WebController {
                                            @RequestParam int correct,
                                            HttpSession session) {
         return saveResult("Algèbre", "multiplication", "algebre", niveau, mode, seconde, correct, session);
+    }
+
+    @PostMapping("/algebre/division/result")
+    public String saveResultDivision(@RequestParam int niveau,
+                                     @RequestParam String mode,
+                                     @RequestParam int seconde,
+                                     @RequestParam int correct,
+                                     HttpSession session) {
+        return saveResult("Algèbre", "division", "algebre", niveau, mode, seconde, correct, session);
     }
 
     @PostMapping("/geometrie/forme/result")
@@ -531,6 +573,21 @@ public class WebController {
         return operationExercice("multiplication", "×", niveau, mode, seconde, a, b, model, session);
     }
 
+    @GetMapping("/algebre/division/exercice")
+    public String divisionExercice(@RequestParam int niveau,
+                                   @RequestParam String mode,
+                                   @RequestParam(defaultValue = "4") int seconde,
+                                   @RequestParam(required = false) Integer a,
+                                   @RequestParam(required = false) Integer b,
+                                   Model model,
+                                   HttpSession session) throws JsonProcessingException {
+        // Le choix manuel de a et b (debug) est réservé à l'admin, et b doit être non nul.
+        boolean custom = "admin".equals(session.getAttribute("userLogin"))
+                && a != null && b != null && a >= 0 && b >= 1;
+        return operationExercice("division", "÷", niveau, mode, seconde,
+                custom ? a : null, custom ? b : null, model, session);
+    }
+
     @GetMapping("/geometrie/forme/exercice")
     public String formeExercice(@RequestParam int niveau,
                                 @RequestParam String mode,
@@ -696,6 +753,31 @@ public class WebController {
                 int answer = a * b;
                 questions.add(Map.of("a", a, "b", b, "parts", parts, "answer", answer));
             }
+        } else if (operation.equals("division")) {
+            boolean custom = customA != null && customB != null;
+            for (int i = 0; i < count; i++) {
+                int a;
+                int b;
+                if (custom) {
+                    a = customA;
+                    b = customB;
+                } else if (niveau == 1) {
+                    // Table de multiplication à l'envers : division exacte.
+                    b = 2 + random.nextInt(8);
+                    a = b * (2 + random.nextInt(8));
+                } else {
+                    b = 2 + random.nextInt(8);
+                    int min = niveau == 2 ? 10 : 100;
+                    int max = niveau == 2 ? 100 : 1000;
+                    // Le quotient doit être au moins b pour éviter les divisions triviales.
+                    a = Math.max(min, b * b) + random.nextInt(max - Math.max(min, b * b));
+                }
+                int q = a / b;
+                int r = a % b;
+                // Au niveau 1 (hors debug), le reste vaut toujours 0 : on ne le demande pas.
+                boolean reste = custom || niveau > 1;
+                questions.add(Map.of("a", a, "b", b, "q", q, "r", r, "reste", reste));
+            }
         } else {
             int max = (int) Math.pow(10, niveau);
             int min = (niveau == 1) ? 0 : (int) Math.pow(10, niveau - 1);
@@ -727,7 +809,11 @@ public class WebController {
         model.addAttribute("userLogin", session.getAttribute("userLogin"));
         model.addAttribute("userPrenom", session.getAttribute("userPrenom"));
         model.addAttribute("userLogo", session.getAttribute("userLogo"));
-        return operation.equals("multiplication") ? "exercice-multiplication" : "exercice";
+        return switch (operation) {
+            case "multiplication" -> "exercice-multiplication";
+            case "division" -> "exercice-division";
+            default -> "exercice";
+        };
     }
 
     private Map<String, Object> leaderboard(HttpSession session, int niveau, String operation) {

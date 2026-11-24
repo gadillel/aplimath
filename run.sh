@@ -1,16 +1,16 @@
 #!/bin/bash
-# Lance Aplimath à partir du jar compilé (le compile s'il manque)
+# Lance Aplimath (utilisé par le lanceur « Primaire Maths ») ; compile seulement si nécessaire.
+# Hors ligne, Java 21.
 cd "$(dirname "$0")"
+JAVA_HOME="${APLIMATH_JAVA_HOME:-/usr/lib/jvm/temurin-21-jdk}"
 if [ -n "$(ss -tln 2>/dev/null | grep ':8080')" ]; then
     echo "Le port 8080 est occupé. Arrêt du processus..."
     ./kill.sh
     sleep 1
 fi
-JAR=$(ls target/aplimath-*.jar 2>/dev/null | head -n 1)
-if [ -z "$JAR" ]; then
-    echo "Jar introuvable. Compilation..."
+if [ ! -f target/classes/com/aplimath/AplimathApplication.class ]; then
+    echo "Classes introuvables. Compilation..."
     ./build.sh || exit 1
-    JAR=$(ls target/aplimath-*.jar | head -n 1)
 fi
 echo "Lancement de Aplimath sur http://localhost:8080"
-exec java -jar "$JAR"
+exec "$JAVA_HOME/bin/java" -cp "target/classes:lib/*" com.aplimath.AplimathApplication

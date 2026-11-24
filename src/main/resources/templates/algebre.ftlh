@@ -51,7 +51,7 @@
     </div>
 
     <div class="col-6 col-md-4 col-lg-3">
-        <a href="#" class="text-decoration-none">
+        <a href="/algebre/division?niveau=1" class="text-decoration-none">
             <div class="card shadow-sm text-center h-100 operation-card">
                 <div class="card-body d-flex flex-column align-items-center justify-content-center">
                     <div class="operation-icon bg-warning bg-opacity-10 text-warning">

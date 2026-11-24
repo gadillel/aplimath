@@ -12,7 +12,7 @@
         <div class="card shadow-sm h-100">
             <div class="card-body text-center">
                 <div class="h2 mb-0">${totalExercices}</div>
-                <div class="text-muted small">exercices réussis</div>
+                <div class="text-muted small">exercices pratiqués</div>
             </div>
         </div>
     </div>
@@ -27,21 +27,24 @@
     <div class="col-6 col-lg-3">
         <div class="card shadow-sm h-100">
             <div class="card-body text-center">
-                <div class="h2 mb-0">${bestScore}<span class="fs-6 text-muted">/10</span></div>
-                <div class="text-muted small">meilleur score</div>
+                <div class="h2 mb-0"><#if hasNotes>${bestScore}<span class="fs-6 text-muted">/10</span><#else>–</#if></div>
+                <div class="text-muted small">meilleure note (libre et chrono)</div>
             </div>
         </div>
     </div>
     <div class="col-6 col-lg-3">
         <div class="card shadow-sm h-100">
             <div class="card-body text-center">
-                <div class="h2 mb-0">${averageScore}<span class="fs-6 text-muted">/10</span></div>
-                <div class="text-muted small">score moyen</div>
+                <div class="h2 mb-0"><#if hasNotes>${averageScore}<span class="fs-6 text-muted">/10</span><#else>–</#if></div>
+                <div class="text-muted small">note moyenne (libre et chrono)</div>
             </div>
         </div>
     </div>
 </div>
 
+<#if hasMarathon>
+<p class="text-muted small mb-1">Record marathon : <strong>${bestMarathon}</strong> bonne<#if bestMarathon gt 1>s</#if> réponse<#if bestMarathon gt 1>s</#if> en 20 secondes.</p>
+</#if>
 <#if lastActivity??>
 <p class="text-muted small">Dernière activité : ${lastActivity}</p>
 </#if>
@@ -69,11 +72,15 @@
                 <td>${stat.niveau2}</td>
                 <td>${stat.niveau3}</td>
                 <td class="text-center">
+                    <#if stat.marathon>
+                    <span class="badge bg-info text-dark">${stat.best} bonne<#if stat.best gt 1>s</#if> rép.</span>
+                    <#else>
                     <span class="badge ${(stat.best < 7)?then('bg-danger', (stat.best == 10)?then('bg-success', 'bg-warning'))}">
                         ${stat.best}/10
                     </span>
+                    </#if>
                 </td>
-                <td class="text-center">${stat.average}/10</td>
+                <td class="text-center"><#if stat.marathon>${stat.average} rép.<#else>${stat.average}/10</#if></td>
                 <td class="text-center">${stat.attempts}</td>
             </tr>
             <#else>
