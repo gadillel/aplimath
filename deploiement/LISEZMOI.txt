@@ -18,3 +18,10 @@ Arrêter le serveur : clic droit sur l'icône > « Arrêter Primaire Maths ».
 
 Désinstaller (les données sont conservées) :
   bash /run/media/$USER/MACLE/aplimath/installer.sh --desinstaller
+
+Sauvegarde automatique
+  À chaque démarrage, la base est copiée dans
+  ~/.local/share/aplimath/data/old/aplimath.mv.db (copie écrasée à chaque fois,
+  seulement si la base est en bon état).
+  En cas de problème : arrêter Primaire Maths, puis copier ce fichier dans
+  ~/.local/share/aplimath/data/ en remplaçant l'ancien.

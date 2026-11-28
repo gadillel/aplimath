@@ -21,34 +21,47 @@
             </div>
             </#if>
 
-            <div class="card shadow-sm" x-show="!finished" x-bind:class="wrong ? 'border-danger border-2 shadow-lg' : ''">
+            <div x-show="!finished">
+                <@layout.aideClavier flechesShow="current.parts.length > 0"/>
+            </div>
+
+            <div class="card shadow-sm" x-show="!finished" x-bind:class="wrong ? 'border-danger border-2 shadow-lg' : ''"
+                 data-champs x-effect="index; blocked; finished; Champs.premier()">
                 <div class="card-body text-center p-5">
-                    <div class="d-inline-block mb-4 op-posee div-posee" x-bind:class="wrong ? 'shake' : ''">
-                        <div class="div-dividende">
-                            <span class="op-num" x-text="current.a"></span>
-                        </div>
-                        <div class="div-diviseur">
-                            <span class="op-num" x-text="current.b"></span>
-                        </div>
-                        <div class="div-reste">
-                            <template x-if="current.reste">
-                                <div class="d-flex align-items-center justify-content-end gap-2">
-                                    <span class="text-muted small">reste</span>
-                                    <input type="number" inputmode="numeric" min="0"
-                                           class="form-control op-input"
-                                           x-model.number="reste"
-                                           x-bind:class="{'is-invalid': shown && reste !== null && Number(reste) !== current.r}"
-                                           placeholder="?" autocomplete="off">
+                    <div class="mb-4 div-posee" x-bind:class="wrong ? 'shake' : ''">
+                        <div class="div-gauche">
+                            <div class="div-ligne">
+                                <span class="div-dividende" x-text="current.a"></span>
+                            </div>
+                            <template x-for="(part, i) in current.parts" :key="index + '-' + i">
+                                <div>
+                                    <div class="div-ligne">
+                                        <span class="div-label" x-show="part.k === 'r'">reste</span>
+                                        <span class="div-moins" x-show="part.k === 'p'">−</span>
+                                        <input type="number" inputmode="numeric" min="0"
+                                               class="form-control div-input"
+                                               x-model.number="fields[i]"
+                                               x-bind:class="{'is-invalid': shown && fields[i] !== null && Number(fields[i]) !== part.v}"
+                                               x-bind:style="stepStyle(part, i)"
+                                               x-bind:title="part.k === 'p' ? 'produit à soustraire' : part.k === 'd' ? 'reste + chiffre abaissé' : 'reste final'"
+                                               placeholder="?" autocomplete="off">
+                                    </div>
+                                    <div class="div-barre" x-show="part.k === 'p'"
+                                         x-bind:style="stepStyle(part, i)"></div>
                                 </div>
                             </template>
                         </div>
-                        <div class="div-quotient">
-                            <input type="number" inputmode="numeric" min="0"
-                                   class="form-control op-input"
-                                   x-model.number="answer"
-                                   x-bind:class="{'is-invalid': shown && answer !== null && Number(answer) !== current.q}"
-                                   placeholder="?" autocomplete="off">
-                            <div class="text-muted small text-start">quotient</div>
+                        <div class="div-droite">
+                            <div class="div-diviseur" x-text="current.b"></div>
+                            <div class="div-quotient">
+                                <input type="number" inputmode="numeric" min="0"
+                                       class="form-control div-input"
+                                       x-model.number="answer"
+                                       x-bind:class="{'is-invalid': shown && answer !== null && Number(answer) !== current.q}"
+                                       x-bind:style="'width: calc(' + digitsWidth(answer, current.n) + 'ch + 16px)'"
+                                       placeholder="?" autocomplete="off">
+                                <div class="text-muted div-legende">quotient</div>
+                            </div>
                         </div>
                     </div>
                     <div class="text-danger fw-bold mb-2" x-show="wrong">Mauvaise réponse, essayez encore !</div>
@@ -88,44 +101,81 @@
 </div>
 
 <style>
-    .op-posee {
-        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    }
     .div-posee {
-        display: grid;
-        grid-template-columns: auto auto;
-        grid-template-rows: auto auto;
+        display: inline-flex;
+        align-items: stretch;
+        text-align: left;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 2rem;
+        font-weight: bold;
+    }
+    .div-gauche {
+        padding-right: .6rem;
+        border-right: 3px solid #212529;
+        min-width: 4ch;
+    }
+    .div-ligne {
+        display: flex;
+        justify-content: flex-end;
+        align-items: center;
+        min-height: 1.7em;
+        margin-bottom: 4px;
     }
     .div-dividende {
-        padding: 0 1rem .5rem 0;
-        border-right: 3px solid #212529;
-        text-align: right;
+        padding: 0 8px;
+        line-height: 1.6em;
+    }
+    .div-moins, .div-label {
+        margin-right: .3rem;
+    }
+    .div-label {
+        font-size: .9rem;
+        font-weight: normal;
+        color: #6c757d;
+    }
+    .div-barre {
+        border-top: 3px solid #212529;
+        margin-left: auto;
+        margin-bottom: 4px;
+    }
+    .div-droite {
+        padding-left: .6rem;
+        min-width: 4ch;
     }
     .div-diviseur {
-        padding: 0 0 .5rem 1rem;
+        padding: 0 8px;
+        line-height: 1.6em;
+        min-height: 1.7em;
         border-bottom: 3px solid #212529;
-        text-align: left;
+        margin-bottom: 6px;
     }
-    .div-reste {
-        padding: .5rem 1rem 0 0;
-        border-right: 3px solid #212529;
-        min-height: 44px;
+    .div-legende {
+        font-size: .9rem;
+        font-weight: normal;
     }
-    .div-quotient {
-        padding: .5rem 0 0 1rem;
-    }
-    .op-num {
-        font-size: 2.2rem;
-        font-weight: bold;
-        line-height: 1.2;
-    }
-    .op-input {
-        width: 120px;
-        height: 44px;
-        font-size: 1.6rem;
-        font-weight: bold;
-        text-align: right;
+    .div-posee .div-input {
         font-family: inherit;
+        font-size: 1em;
+        font-weight: bold;
+        height: 1.6em;
+        padding: 0 6px;
+        border-width: 2px;
+        text-align: right;
+        -moz-appearance: textfield;
+        appearance: textfield;
+        box-sizing: border-box;
+    }
+    .div-posee .div-input::-webkit-outer-spin-button,
+    .div-posee .div-input::-webkit-inner-spin-button {
+        -webkit-appearance: none;
+        margin: 0;
+    }
+    .div-posee .div-input.is-invalid {
+        padding-right: 6px;
+        background-image: none;
+    }
+    .div-posee .div-input::placeholder {
+        color: #ced4da;
     }
     .result-circle {
         width: 72px;
@@ -158,7 +208,7 @@
             seconde,
             marathon,
             index: 0,
-            reste: '',
+            fields: [],
             answer: '',
             correct: 0,
             elapsed: 0,
@@ -224,20 +274,32 @@
                 return 'bg-danger';
             },
 
+            // Largeur d'une case en chiffres : au moins la largeur prévue, et elle grandit
+            // vers la gauche si l'élève tape plus de chiffres, pour qu'il voie tout ce qu'il écrit.
+            digitsWidth(value, min) {
+                const len = value === null || value === undefined ? 0 : String(value).length;
+                return Math.max(min, len);
+            },
+
+            stepStyle(part, i) {
+                const w = this.digitsWidth(this.fields[i], part.e + 1);
+                return 'margin-right:' + part.o + 'ch; width: calc(' + w + 'ch + 16px)';
+            },
+
             resetFields() {
-                this.reste = '';
+                this.fields = this.current.parts.map(() => '');
                 this.answer = '';
                 this.shown = false;
             },
 
             allFilled() {
-                const resteOk = !this.current.reste || (this.reste !== '' && this.reste !== null);
-                return resteOk && this.answer !== '' && this.answer !== null;
+                return this.fields.every(f => f !== '' && f !== null)
+                    && this.answer !== '' && this.answer !== null;
             },
 
             allCorrect() {
-                const resteOk = !this.current.reste || Number(this.reste) === this.current.r;
-                return resteOk && Number(this.answer) === this.current.q;
+                return this.current.parts.every((part, i) => Number(this.fields[i]) === part.v)
+                    && Number(this.answer) === this.current.q;
             },
 
             submit() {
@@ -250,9 +312,11 @@
                 this.shown = true;
                 if (this.allCorrect()) {
                     this.correct++;
+                    Champs.bip(true);
                     this.next();
                 } else {
                     this.attemptsLeft--;
+                    Champs.bip(false);
                     this.wrong = true;
                     this.blocked = true;
                     setTimeout(() => {
@@ -269,12 +333,10 @@
 
             focusFirstEmpty() {
                 this.$nextTick(() => {
-                    const inputs = this.$el.querySelectorAll('.op-input');
+                    const inputs = this.$el.querySelectorAll('.div-input');
                     if (inputs.length === 0) return;
-                    // On commence par le quotient, puis le reste.
-                    const ordered = Array.from(inputs).reverse();
-                    const empty = ordered.find(el => el.value === '');
-                    (empty || ordered[0]).focus();
+                    const empty = Array.from(inputs).find(el => el.value === '');
+                    (empty || inputs[0]).focus();
                 });
             },
 
@@ -295,6 +357,7 @@
             finish() {
                 if (this.finished) return;
                 this.finished = true;
+                Champs.fin(this.resultClass);
                 if (this.timer) clearInterval(this.timer);
                 const params = new URLSearchParams({
                     niveau: ${niveau},

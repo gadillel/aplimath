@@ -21,7 +21,12 @@
             </div>
             </#if>
 
-            <div class="card shadow-sm" x-show="!finished" x-bind:class="wrong ? 'border-danger border-2 shadow-lg' : ''">
+            <div x-show="!finished">
+                <@layout.aideClavier flechesShow="current.parts.length > 0"/>
+            </div>
+
+            <div class="card shadow-sm" x-show="!finished" x-bind:class="wrong ? 'border-danger border-2 shadow-lg' : ''"
+                 data-champs x-effect="index; blocked; finished; Champs.premier()">
                 <div class="card-body text-center p-5">
                     <div class="d-inline-block text-start mb-4 op-posee" x-bind:class="wrong ? 'shake' : ''">
                         <div class="op-row d-flex justify-content-end">
@@ -241,9 +246,11 @@
                 this.shown = true;
                 if (this.allCorrect()) {
                     this.correct++;
+                    Champs.bip(true);
                     this.next();
                 } else {
                     this.attemptsLeft--;
+                    Champs.bip(false);
                     this.wrong = true;
                     this.blocked = true;
                     setTimeout(() => {
@@ -288,6 +295,7 @@
             finish() {
                 if (this.finished) return;
                 this.finished = true;
+                Champs.fin(this.resultClass);
                 if (this.timer) clearInterval(this.timer);
                 const params = new URLSearchParams({
                     niveau: ${niveau},

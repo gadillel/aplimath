@@ -20,7 +20,12 @@
             </div>
             </#if>
 
-            <div class="card shadow-sm" x-show="!finished" x-bind:class="wrong ? 'border-danger border-2 shadow-lg' : ''">
+            <div x-show="!finished">
+                <@layout.aideClavier fleches=false/>
+            </div>
+
+            <div class="card shadow-sm" x-show="!finished" x-bind:class="wrong ? 'border-danger border-2 shadow-lg' : ''"
+                 data-champs x-effect="index; blocked; finished; Champs.premier()">
                 <div class="card-body text-center p-5">
                     <div class="display-3 fw-bold mb-4">
                         <span x-text="current.a"></span> ${sign} <span x-text="current.b"></span> = ?
@@ -154,9 +159,11 @@
                 if (this.answer === '' || this.answer === null) return;
                 if (Number(this.answer) === this.current.answer) {
                     this.correct++;
+                    Champs.bip(true);
                     this.next();
                 } else {
                     this.attemptsLeft--;
+                    Champs.bip(false);
                     this.wrong = true;
                     this.blocked = true;
                     this.answer = '';
@@ -189,6 +196,7 @@
             finish() {
                 if (this.finished) return;
                 this.finished = true;
+                Champs.fin(this.resultClass);
                 if (this.timer) clearInterval(this.timer);
                 const params = new URLSearchParams({
                     niveau: ${niveau},

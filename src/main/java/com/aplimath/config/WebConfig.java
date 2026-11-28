@@ -12,7 +12,7 @@ public class WebConfig implements WebMvcConfigurer {
     public void addInterceptors(InterceptorRegistry registry) {
         registry.addInterceptor(new LoginInterceptor())
                 .addPathPatterns("/**")
-                .excludePathPatterns("/login", "/register", "/css/**", "/js/**", "/logo/**", "/image/**", "/h2-console/**");
+                .excludePathPatterns("/login", "/register", "/css/**", "/js/**", "/audio/**", "/logo/**", "/image/**", "/h2-console/**");
     }
 
     @Override

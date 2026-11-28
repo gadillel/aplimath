@@ -88,7 +88,7 @@
                         <h2 class="h6 mt-3 mb-1">10 soustractions</h2>
                         <form method="post" action="/algebre/soustraction/chrono/${c.id}" class="d-flex align-items-center gap-2 mt-1">
                             <input type="hidden" name="niveau" value="${n}">
-                            <input type="number" name="duree" value="${c.duree}" min="1" max="59" class="form-control form-control-sm" style="width: 80px;" required>
+                            <input type="number" name="duree" value="${c.duree}" min="1" max="120" class="form-control form-control-sm" style="width: 80px;" required>
                             <button type="submit" class="btn btn-success btn-sm" title="Enregistrer"><i class="bi bi-check-lg"></i></button>
                             <button type="button" class="btn btn-outline-secondary btn-sm" x-on:click="edit = false" title="Annuler"><i class="bi bi-x-lg"></i></button>
                         </form>

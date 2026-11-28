@@ -60,6 +60,19 @@
     <#list 1..3 as n>
     <div class="row g-4" x-show="niveau === ${n}" x-cloak>
         <div class="col-6 col-md-4 col-lg-3">
+            <a href="/algebre/division/lecon?niveau=${n}" class="text-decoration-none">
+                <div class="card shadow-sm text-center h-100 exercise-card border-info">
+                    <div class="card-body d-flex flex-column align-items-center justify-content-center">
+                        <div class="exercise-icon bg-info bg-opacity-10 text-info">
+                            <i class="bi bi-book"></i>
+                        </div>
+                        <h2 class="h6 mt-3 mb-1">Leçon</h2>
+                        <p class="text-muted small mb-0">comment poser la division</p>
+                    </div>
+                </div>
+            </a>
+        </div>
+        <div class="col-6 col-md-4 col-lg-3">
             <a href="/algebre/division/exercice?niveau=${n}&mode=libre" class="text-decoration-none">
                 <div class="card shadow-sm text-center h-100 exercise-card">
                     <div class="card-body d-flex flex-column align-items-center justify-content-center">
@@ -118,7 +131,7 @@
                         <h2 class="h6 mt-3 mb-1">10 divisions</h2>
                         <form method="post" action="/algebre/division/chrono/${c.id}" class="d-flex align-items-center gap-2 mt-1">
                             <input type="hidden" name="niveau" value="${n}">
-                            <input type="number" name="duree" value="${c.duree}" min="1" max="59" class="form-control form-control-sm" style="width: 80px;" required>
+                            <input type="number" name="duree" value="${c.duree}" min="1" max="120" class="form-control form-control-sm" style="width: 80px;" required>
                             <button type="submit" class="btn btn-success btn-sm" title="Enregistrer"><i class="bi bi-check-lg"></i></button>
                             <button type="button" class="btn btn-outline-secondary btn-sm" x-on:click="edit = false" title="Annuler"><i class="bi bi-x-lg"></i></button>
                         </form>

@@ -7,6 +7,7 @@
     <title>${title} - Aplimath</title>
     <link href="/css/bootstrap.min.css" rel="stylesheet">
     <link href="/css/bootstrap-icons.min.css" rel="stylesheet">
+    <script defer src="/js/champs.js"></script>
     <script defer src="/js/alpine.min.js"></script>
 </head>
 <body class="bg-light">
@@ -86,4 +87,17 @@
 <script src="/js/bootstrap.bundle.min.js"></script>
 </body>
 </html>
+</#macro>
+
+
+<#-- Ligne d'aide clavier en haut des exercices. flechesShow : expression Alpine pour n'afficher les flèches que s'il y a plusieurs cases. -->
+<#macro aideClavier choix=false fleches=true flechesShow="">
+<p class="text-muted small text-center mb-2">
+    <#if choix>
+    <i class="bi bi-arrow-left-square"></i> <i class="bi bi-arrow-right-square"></i> changer de réponse
+    &nbsp;·&nbsp; <i class="bi bi-arrow-return-left"></i> Entrée pour valider
+    <#else>
+    <#if fleches><span<#if flechesShow?has_content> x-show="${flechesShow}"</#if>><i class="bi bi-arrow-left-square"></i> <i class="bi bi-arrow-right-square"></i> case précédente / suivante &nbsp;·&nbsp; </span></#if><i class="bi bi-arrow-return-left"></i> Entrée pour valider
+    </#if>
+</p>
 </#macro>

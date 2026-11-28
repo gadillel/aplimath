@@ -63,6 +63,19 @@
             </div>
         </a>
     </div>
+    <div class="col-6 col-md-4 col-lg-3">
+        <a href="/algebre/fraction?niveau=1" class="text-decoration-none">
+            <div class="card shadow-sm text-center h-100 operation-card">
+                <div class="card-body d-flex flex-column align-items-center justify-content-center">
+                    <div class="operation-icon bg-info bg-opacity-10 text-info">
+                        <i class="bi bi-pie-chart"></i>
+                    </div>
+                    <h2 class="h5 mt-3 mb-0">Fraction</h2>
+                    <p class="text-muted small mt-1 mb-0">1/4 + 2/4 = 3/4</p>
+                </div>
+            </div>
+        </a>
+    </div>
 </div>
 
 <style>

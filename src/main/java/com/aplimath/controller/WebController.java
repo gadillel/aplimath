@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -225,12 +226,259 @@ public class WebController {
         return operationPage("Algèbre", "division", niveau, model, session);
     }
 
+    @GetMapping("/algebre/fraction")
+    public String fraction(@RequestParam(required = false) Integer niveau,
+                           Model model, HttpSession session) {
+        return operationPage("Algèbre", "fraction", niveau, model, session);
+    }
+
+    @GetMapping("/algebre/fraction/lecon")
+    public String leconFraction(@RequestParam(defaultValue = "1") int niveau, Model model, HttpSession session) {
+        return lecon("fraction", niveau, model, session);
+    }
+
+    @GetMapping("/algebre/fraction/exercice")
+    public String fractionExercice(@RequestParam int niveau,
+                                   @RequestParam String mode,
+                                   @RequestParam(defaultValue = "4") int seconde,
+                                   Model model,
+                                   HttpSession session) throws JsonProcessingException {
+        if (niveau < 1 || niveau > 3) {
+            niveau = 1;
+        }
+        boolean marathon = mode.equals("marathon");
+        if (!mode.equals("libre") && !mode.equals("chrono") && !marathon) {
+            mode = "libre";
+        }
+        Random random = new Random();
+        int count = marathon ? 100 : 10;
+        List<Map<String, Object>> questions = new ArrayList<>();
+        for (int i = 0; i < count; i++) {
+            questions.add(fractionQuestion(niveau, random));
+        }
+        if (marathon) {
+            mode = "chrono";
+            seconde = 20;
+        }
+        model.addAttribute("marathon", marathon);
+        model.addAttribute("questionsJson", objectMapper.writeValueAsString(questions));
+        model.addAttribute("mode", mode);
+        model.addAttribute("seconde", seconde);
+        model.addAttribute("niveau", niveau);
+        model.addAttribute("operation", "fraction");
+        model.addAttribute("title", "Exercice de fractions");
+        model.addAttribute("userLogin", session.getAttribute("userLogin"));
+        model.addAttribute("userPrenom", session.getAttribute("userPrenom"));
+        model.addAttribute("userLogo", session.getAttribute("userLogo"));
+        return "exercice-fraction";
+    }
+
+    /**
+     * Niveau 1 : une tarte coupée en 2, 3 ou 4 parts, n coloriées ; l'élève écrit n au-dessus de d (k = "lire").
+     * Niveau 2 : même tarte, l'élève écrit le numérateur et le dénominateur ("den" = true).
+     * Niveau 3 : a/da + b/db avec des dénominateurs 2, 3 ou 4 (k = "addition") ; "answer"/"d" est le résultat
+     * au plus petit dénominateur commun, mais l'élève peut donner n'importe quelle fraction égale (non simplifiée).
+     * "answer" est le numérateur attendu, "d" le dénominateur.
+     */
+    private Map<String, Object> fractionQuestion(int niveau, Random random) {
+        Map<String, Object> q = new HashMap<>();
+        int d = 2 + random.nextInt(9);
+        if (niveau <= 2) {
+            d = 2 + random.nextInt(3);
+            int n = 1 + random.nextInt(d - 1);
+            q.put("k", "lire");
+            // Niveau 2 : le dénominateur est aussi à écrire.
+            q.put("den", niveau == 2);
+            q.put("n", n);
+            q.put("d", d);
+            q.put("answer", n);
+        } else {
+            // a/da + b/db avec da, db parmi 2, 3, 4 et chaque fraction strictement inférieure à 1.
+            // Dénominateurs différents : l'élève doit d'abord transformer les deux fractions.
+            int da = 2 + random.nextInt(3);
+            int db;
+            do {
+                db = 2 + random.nextInt(3);
+            } while (db == da);
+            // Jamais de fraction égale à 1 (2/2, 3/3, 4/4) : le calcul serait évident.
+            int a = 1 + random.nextInt(da - 1);
+            int b = 1 + random.nextInt(db - 1);
+            // Résultat de référence au plus petit dénominateur commun ; toute fraction égale est acceptée.
+            int den = da * db / pgcd(da, db);
+            q.put("k", "addition");
+            q.put("a", a);
+            q.put("da", da);
+            q.put("b", b);
+            q.put("db", db);
+            q.put("answer", a * (den / da) + b * (den / db));
+            q.put("d", den);
+        }
+        return q;
+    }
+
+    private static int pgcd(int a, int b) {
+        return b == 0 ? a : pgcd(b, a % b);
+    }
+
     @GetMapping("/physique")
     public String physique(Model model, HttpSession session) {
         model.addAttribute("userLogin", session.getAttribute("userLogin"));
         model.addAttribute("userPrenom", session.getAttribute("userPrenom"));
         model.addAttribute("userLogo", session.getAttribute("userLogo"));
         return "physique";
+    }
+
+    @GetMapping("/physique/mesure")
+    public String mesure(@RequestParam(required = false) Integer niveau,
+                         Model model, HttpSession session) {
+        return operationPage("Physique", "mesure", niveau, model, session);
+    }
+
+    @GetMapping("/physique/mesure/lecon")
+    public String leconMesure(@RequestParam(defaultValue = "1") int niveau, Model model, HttpSession session) {
+        return lecon("mesure", niveau, model, session);
+    }
+
+    @PostMapping("/physique/mesure/result")
+    public String saveResultMesure(@RequestParam int niveau,
+                                   @RequestParam String mode,
+                                   @RequestParam int seconde,
+                                   @RequestParam int correct,
+                                   HttpSession session) {
+        return saveResult("Physique", "mesure", "physique", niveau, mode, seconde, correct, session);
+    }
+
+    // Unités de mesure : symbole -> puissance de 10 par rapport à l'unité principale (m, g, L).
+    private static final String[] MESURE_GRANDEURS = {"Longueur", "Masse", "Contenance"};
+    private static final String[][][] MESURE_UNITES = {
+            {{"km", "3"}, {"hm", "2"}, {"dam", "1"}, {"m", "0"}, {"dm", "-1"}, {"cm", "-2"}, {"mm", "-3"}},
+            {{"t", "6"}, {"kg", "3"}, {"hg", "2"}, {"dag", "1"}, {"g", "0"}, {"dg", "-1"}, {"cg", "-2"}, {"mg", "-3"}},
+            {{"hL", "2"}, {"daL", "1"}, {"L", "0"}, {"dL", "-1"}, {"cL", "-2"}, {"mL", "-3"}}
+    };
+    // Niveau 1 : conversions usuelles d'une grande unité vers une plus petite (grandeur, de, vers).
+    private static final String[][] MESURE_N1 = {
+            {"0", "km", "m"}, {"0", "m", "cm"}, {"0", "m", "mm"}, {"0", "cm", "mm"}, {"0", "m", "dm"},
+            {"1", "kg", "g"}, {"1", "t", "kg"}, {"1", "g", "mg"},
+            {"2", "L", "mL"}, {"2", "L", "cL"}, {"2", "L", "dL"}, {"2", "hL", "L"}
+    };
+
+    @GetMapping("/physique/mesure/exercice")
+    public String mesureExercice(@RequestParam int niveau,
+                                 @RequestParam String mode,
+                                 @RequestParam(defaultValue = "4") int seconde,
+                                 Model model,
+                                 HttpSession session) throws JsonProcessingException {
+        if (niveau < 1 || niveau > 3) {
+            niveau = 1;
+        }
+        boolean marathon = mode.equals("marathon");
+        if (!mode.equals("libre") && !mode.equals("chrono") && !marathon) {
+            mode = "libre";
+        }
+        Random random = new Random();
+        int count = marathon ? 100 : 10;
+        List<Map<String, Object>> questions = new ArrayList<>();
+        for (int i = 0; i < count; i++) {
+            questions.add(mesureQuestion(niveau, random));
+        }
+        if (marathon) {
+            mode = "chrono";
+            seconde = 20;
+        }
+        model.addAttribute("marathon", marathon);
+        model.addAttribute("questionsJson", objectMapper.writeValueAsString(questions));
+        model.addAttribute("mode", mode);
+        model.addAttribute("seconde", seconde);
+        model.addAttribute("niveau", niveau);
+        model.addAttribute("operation", "mesure");
+        model.addAttribute("title", "Conversions de mesures");
+        model.addAttribute("userLogin", session.getAttribute("userLogin"));
+        model.addAttribute("userPrenom", session.getAttribute("userPrenom"));
+        model.addAttribute("userLogo", session.getAttribute("userLogo"));
+        return "exercice-mesure";
+    }
+
+    /**
+     * Une conversion : niveau 1 conversions usuelles (5 L en mL), niveau 2 toutes les unités
+     * avec résultat entier (dans les deux sens), niveau 3 avec des nombres décimaux (2,5 km en m, 250 cL en L).
+     */
+    private Map<String, Object> mesureQuestion(int niveau, Random random) {
+        int g;
+        String from;
+        String to;
+        BigDecimal value;
+        if (niveau == 1) {
+            String[] pair = MESURE_N1[random.nextInt(MESURE_N1.length)];
+            g = Integer.parseInt(pair[0]);
+            from = pair[1];
+            to = pair[2];
+            value = BigDecimal.valueOf(1 + random.nextInt(9));
+        } else {
+            g = random.nextInt(MESURE_UNITES.length);
+            String[][] unites = MESURE_UNITES[g];
+            int maxDiff = niveau == 2 ? 4 : 3;
+            int a;
+            int b;
+            do {
+                a = random.nextInt(unites.length);
+                b = random.nextInt(unites.length);
+            } while (a == b || Math.abs(Integer.parseInt(unites[a][1]) - Integer.parseInt(unites[b][1])) > maxDiff);
+            // a : unité la plus grande, b : la plus petite
+            if (Integer.parseInt(unites[a][1]) < Integer.parseInt(unites[b][1])) {
+                int t = a;
+                a = b;
+                b = t;
+            }
+            int diff = Integer.parseInt(unites[a][1]) - Integer.parseInt(unites[b][1]);
+            boolean versPetite = random.nextBoolean();
+            from = versPetite ? unites[a][0] : unites[b][0];
+            to = versPetite ? unites[b][0] : unites[a][0];
+            if (niveau == 2) {
+                // Vers la plus grande unité, on part d'un multiple pour que le résultat soit entier.
+                value = versPetite ? BigDecimal.valueOf(1 + random.nextInt(99))
+                        : BigDecimal.valueOf(1 + random.nextInt(99)).scaleByPowerOfTen(diff);
+            } else {
+                // Vers la plus petite : un décimal à un chiffre après la virgule ; vers la plus grande : un entier quelconque.
+                int dixiemes = 10 * (1 + random.nextInt(9)) + 1 + random.nextInt(9); // 1,1 à 9,9 sans nombre rond
+                value = versPetite ? BigDecimal.valueOf(dixiemes, 1)
+                        : BigDecimal.valueOf(1 + random.nextInt(999));
+            }
+        }
+        int expFrom = mesureExposant(g, from);
+        int expTo = mesureExposant(g, to);
+        BigDecimal answer = value.scaleByPowerOfTen(expFrom - expTo).stripTrailingZeros();
+        Map<String, Object> q = new HashMap<>();
+        q.put("grandeur", MESURE_GRANDEURS[g]);
+        q.put("v", mesureTexte(value));
+        q.put("from", from);
+        q.put("to", to);
+        q.put("answer", answer.toPlainString());
+        q.put("answerText", mesureTexte(answer));
+        return q;
+    }
+
+    private int mesureExposant(int g, String unite) {
+        for (String[] u : MESURE_UNITES[g]) {
+            if (u[0].equals(unite)) {
+                return Integer.parseInt(u[1]);
+            }
+        }
+        throw new IllegalArgumentException(unite);
+    }
+
+    /** Écriture française : virgule décimale et espace entre les milliers (2 500 ; 0,25). */
+    private String mesureTexte(BigDecimal n) {
+        String plain = n.stripTrailingZeros().toPlainString();
+        String ent = plain.contains(".") ? plain.substring(0, plain.indexOf('.')) : plain;
+        String dec = plain.contains(".") ? plain.substring(plain.indexOf('.') + 1) : "";
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < ent.length(); i++) {
+            if (i > 0 && (ent.length() - i) % 3 == 0) {
+                sb.append('\u202F');
+            }
+            sb.append(ent.charAt(i));
+        }
+        return dec.isEmpty() ? sb.toString() : sb + "," + dec;
     }
 
     @GetMapping("/geometrie")
@@ -268,6 +516,7 @@ public class WebController {
         return switch (menue) {
             case "Algèbre" -> "/algebre/";
             case "Géométrie" -> "/geometrie/";
+            case "Physique" -> "/physique/";
             default -> "/heure/";
         };
     }
@@ -326,6 +575,14 @@ public class WebController {
         return saveChrono("division", id, duree, niveau, session);
     }
 
+    @PostMapping("/algebre/fraction/chrono/{id}")
+    public String saveChronoFraction(@PathVariable Long id,
+                                     @RequestParam int duree,
+                                     @RequestParam(required = false, defaultValue = "1") int niveau,
+                                     HttpSession session) {
+        return saveChrono("fraction", id, duree, niveau, session);
+    }
+
     private String saveChrono(String operation, Long id, int duree, int niveau, HttpSession session) {
         String login = (String) session.getAttribute("userLogin");
         String back = "redirect:/algebre/" + operation + "?niveau=" + (niveau >= 1 && niveau <= 3 ? niveau : 1);
@@ -337,7 +594,7 @@ public class WebController {
             return back;
         }
         Exercice exercice = target.get();
-        if (duree < 1 || duree > 59) {
+        if (duree < 1 || duree > 120) {
             return back;
         }
         String newVariant = "chrono " + duree + "s";
@@ -389,6 +646,15 @@ public class WebController {
                                      @RequestParam int correct,
                                      HttpSession session) {
         return saveResult("Algèbre", "division", "algebre", niveau, mode, seconde, correct, session);
+    }
+
+    @PostMapping("/algebre/fraction/result")
+    public String saveResultFraction(@RequestParam int niveau,
+                                     @RequestParam String mode,
+                                     @RequestParam int seconde,
+                                     @RequestParam int correct,
+                                     HttpSession session) {
+        return saveResult("Algèbre", "fraction", "algebre", niveau, mode, seconde, correct, session);
     }
 
     @PostMapping("/geometrie/forme/result")
@@ -774,9 +1040,9 @@ public class WebController {
                 }
                 int q = a / b;
                 int r = a % b;
-                // Au niveau 1 (hors debug), le reste vaut toujours 0 : on ne le demande pas.
-                boolean reste = custom || niveau > 1;
-                questions.add(Map.of("a", a, "b", b, "q", q, "r", r, "reste", reste));
+                // Au niveau 1 (hors debug), division exacte d'une table : pas d'étapes intermédiaires.
+                List<Map<String, Object>> parts = custom || niveau > 1 ? divisionSteps(a, b) : List.of();
+                questions.add(Map.of("a", a, "b", b, "q", q, "r", r, "n", String.valueOf(a).length(), "parts", parts));
             }
         } else {
             int max = (int) Math.pow(10, niveau);
@@ -814,6 +1080,53 @@ public class WebController {
             case "division" -> "exercice-division";
             default -> "exercice";
         };
+    }
+
+    /**
+     * Étapes de la division posée « à la française », dans l'ordre où l'élève les écrit :
+     * pour chaque chiffre du quotient, le produit à soustraire ("p"), puis soit le nouveau
+     * dividende partiel avec le chiffre abaissé ("d"), soit, à la dernière étape, le reste ("r").
+     * "o" est le nombre de colonnes entre la fin du nombre et la fin du dividende (pour l'alignement).
+     */
+    private List<Map<String, Object>> divisionSteps(int a, int b) {
+        String digits = String.valueOf(a);
+        int n = digits.length();
+        int end = 0;
+        while (end < n - 1 && Integer.parseInt(digits.substring(0, end + 1)) < b) {
+            end++;
+        }
+        int partial = Integer.parseInt(digits.substring(0, end + 1));
+        List<Map<String, Object>> steps = new ArrayList<>();
+        while (true) {
+            int product = (partial / b) * b;
+            int rest = partial - product;
+            steps.add(Map.of("k", "p", "v", product, "e", end, "o", n - 1 - end));
+            if (end == n - 1) {
+                steps.add(Map.of("k", "r", "v", rest, "e", end, "o", 0));
+                return steps;
+            }
+            end++;
+            partial = rest * 10 + (digits.charAt(end) - '0');
+            steps.add(Map.of("k", "d", "v", partial, "e", end, "o", n - 1 - end));
+        }
+    }
+
+    @GetMapping("/algebre/multiplication/lecon")
+    public String leconMultiplication(@RequestParam(defaultValue = "1") int niveau, Model model, HttpSession session) {
+        return lecon("multiplication", niveau, model, session);
+    }
+
+    @GetMapping("/algebre/division/lecon")
+    public String leconDivision(@RequestParam(defaultValue = "1") int niveau, Model model, HttpSession session) {
+        return lecon("division", niveau, model, session);
+    }
+
+    private String lecon(String operation, int niveau, Model model, HttpSession session) {
+        model.addAttribute("niveau", niveau >= 1 && niveau <= 3 ? niveau : 1);
+        model.addAttribute("userLogin", session.getAttribute("userLogin"));
+        model.addAttribute("userPrenom", session.getAttribute("userPrenom"));
+        model.addAttribute("userLogo", session.getAttribute("userLogo"));
+        return "lecon-" + operation;
     }
 
     private Map<String, Object> leaderboard(HttpSession session, int niveau, String operation) {

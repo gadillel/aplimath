@@ -27,7 +27,12 @@
             </div>
             </#if>
 
-            <div class="card shadow-sm" x-show="!finished" x-bind:class="wrong ? 'border-danger border-2 shadow-lg' : ''">
+            <div x-show="!finished">
+                <@layout.aideClavier choix=true/>
+            </div>
+
+            <div class="card shadow-sm" x-show="!finished" x-bind:class="wrong ? 'border-danger border-2 shadow-lg' : ''"
+                 data-champs x-effect="index; blocked; finished; Champs.premier()">
                 <div class="card-body text-center p-5">
                     <div class="mb-4" x-bind:class="wrong ? 'shake' : ''">
                         <svg width="240" height="240" viewBox="0 0 260 260" class="mx-auto d-block">
@@ -45,7 +50,7 @@
                          x-text="'Essais restants : ' + attemptsLeft"></div>
                     <div class="d-flex flex-wrap justify-content-center gap-2 mb-4">
                         <template x-for="(choice, i) in current.choices" :key="i">
-                            <button type="button" class="btn btn-lg"
+                            <button type="button" class="btn btn-lg" data-choix
                                     :class="shown && i === current.answer ? 'btn-success' : (shown && i === selected ? 'btn-danger' : 'btn-outline-primary')"
                                     x-on:click="select(i)"
                                     x-bind:disabled="blocked">
@@ -186,9 +191,11 @@
                 this.shown = true;
                 if (i === this.current.answer) {
                     this.correct++;
+                    Champs.bip(true);
                     this.next();
                 } else {
                     this.attemptsLeft--;
+                    Champs.bip(false);
                     this.wrong = true;
                     this.blocked = true;
                     setTimeout(() => {
@@ -221,6 +228,7 @@
             finish() {
                 if (this.finished) return;
                 this.finished = true;
+                Champs.fin(this.resultClass);
                 if (this.timer) clearInterval(this.timer);
                 const params = new URLSearchParams({
                     niveau: ${niveau},

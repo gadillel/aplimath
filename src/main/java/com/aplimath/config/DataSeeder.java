@@ -40,6 +40,8 @@ public class DataSeeder {
                 seedOperation(exerciceRepository, "Algèbre", "soustraction", soustractionVariants());
                 seedOperation(exerciceRepository, "Algèbre", "multiplication", multiplicationVariants());
                 seedOperation(exerciceRepository, "Algèbre", "division", divisionVariants());
+                seedOperation(exerciceRepository, "Algèbre", "fraction", fractionVariants());
+                seedOperation(exerciceRepository, "Physique", "mesure", mesureVariants());
                 seedOperation(exerciceRepository, "Géométrie", "forme", formeVariants());
                 seedOperation(exerciceRepository, "Heure", "lire", lireVariants());
             } else {
@@ -155,10 +157,66 @@ public class DataSeeder {
                                 });
                     }
                 }
+                // Division : niveau 1 de 8/6/4 s à 20/15/10 s, niveau 3 de 50/40/30 s à 90/80/70 s.
+                String[][] divisionRenames = {
+                        {"niveau 1", "chrono 8s", "chrono 20s"},
+                        {"niveau 1", "chrono 6s", "chrono 15s"},
+                        {"niveau 1", "chrono 4s", "chrono 10s"},
+                        {"niveau 3", "chrono 50s", "chrono 90s"},
+                        {"niveau 3", "chrono 40s", "chrono 80s"},
+                        {"niveau 3", "chrono 30s", "chrono 70s"}
+                };
+                for (String[] rename : divisionRenames) {
+                    String divNiveau = rename[0];
+                    String oldVariant = rename[1];
+                    String newVariant = rename[2];
+                    exerciceRepository
+                            .findByMenueAndNiveau1AndNiveau2AndNiveau3(
+                                    "Algèbre", "division", divNiveau, oldVariant)
+                            .ifPresent(old -> {
+                                if (exerciceRepository
+                                        .findByMenueAndNiveau1AndNiveau2AndNiveau3(
+                                                "Algèbre", "division", divNiveau, newVariant)
+                                        .isEmpty()) {
+                                    old.setNiveau3("chrono TMP" + old.getId());
+                                    exerciceRepository.save(old);
+                                    old.setNiveau3(newVariant);
+                                    old.setDuree(secondsOf(newVariant));
+                                    exerciceRepository.save(old);
+                                }
+                            });
+                }
+                // Fractions niveau 1 : de 15/12/10 s à 8/7/6 s.
+                String[][] fractionRenames = {
+                        {"chrono 15s", "chrono 8s"},
+                        {"chrono 12s", "chrono 7s"},
+                        {"chrono 10s", "chrono 6s"}
+                };
+                for (String[] rename : fractionRenames) {
+                    String oldVariant = rename[0];
+                    String newVariant = rename[1];
+                    exerciceRepository
+                            .findByMenueAndNiveau1AndNiveau2AndNiveau3(
+                                    "Algèbre", "fraction", "niveau 1", oldVariant)
+                            .ifPresent(old -> {
+                                if (exerciceRepository
+                                        .findByMenueAndNiveau1AndNiveau2AndNiveau3(
+                                                "Algèbre", "fraction", "niveau 1", newVariant)
+                                        .isEmpty()) {
+                                    old.setNiveau3("chrono TMP" + old.getId());
+                                    exerciceRepository.save(old);
+                                    old.setNiveau3(newVariant);
+                                    old.setDuree(secondsOf(newVariant));
+                                    exerciceRepository.save(old);
+                                }
+                            });
+                }
                 seedOperation(exerciceRepository, "Algèbre", "addition", additionVariants());
                 seedOperation(exerciceRepository, "Algèbre", "soustraction", soustractionVariants());
                 seedOperation(exerciceRepository, "Algèbre", "multiplication", multiplicationVariants());
                 seedOperation(exerciceRepository, "Algèbre", "division", divisionVariants());
+                seedOperation(exerciceRepository, "Algèbre", "fraction", fractionVariants());
+                seedOperation(exerciceRepository, "Physique", "mesure", mesureVariants());
                 seedOperation(exerciceRepository, "Géométrie", "forme", formeVariants());
                 seedOperation(exerciceRepository, "Heure", "lire", lireVariants());
             }
@@ -228,9 +286,25 @@ public class DataSeeder {
 
     private String[][] divisionVariants() {
         return new String[][]{
-                {"libre", "chrono 8s", "chrono 6s", "chrono 4s", "marathon"},
+                {"libre", "chrono 20s", "chrono 15s", "chrono 10s", "marathon"},
                 {"libre", "chrono 30s", "chrono 25s", "chrono 20s", "marathon"},
-                {"libre", "chrono 50s", "chrono 40s", "chrono 30s", "marathon"}
+                {"libre", "chrono 90s", "chrono 80s", "chrono 70s", "marathon"}
+        };
+    }
+
+    private String[][] fractionVariants() {
+        return new String[][]{
+                {"libre", "chrono 8s", "chrono 7s", "chrono 6s", "marathon"},
+                {"libre", "chrono 15s", "chrono 12s", "chrono 10s", "marathon"},
+                {"libre", "chrono 20s", "chrono 15s", "chrono 12s", "marathon"}
+        };
+    }
+
+    private String[][] mesureVariants() {
+        return new String[][]{
+                {"libre", "chrono 15s", "chrono 12s", "chrono 10s", "marathon"},
+                {"libre", "chrono 20s", "chrono 15s", "chrono 12s", "marathon"},
+                {"libre", "chrono 30s", "chrono 25s", "chrono 20s", "marathon"}
         };
     }
 
