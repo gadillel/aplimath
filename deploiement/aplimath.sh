@@ -11,7 +11,14 @@ mkdir -p data
 port_ouvert() { (exec 3<>"/dev/tcp/127.0.0.1/$PORT") 2>/dev/null; }
 
 if [ "$1" = "stop" ]; then
-    if [ -f "$PIDFILE" ] && kill "$(cat "$PIDFILE")" 2>/dev/null; then
+    PID="$(cat "$PIDFILE" 2>/dev/null)"
+    if [ -n "$PID" ] && kill "$PID" 2>/dev/null; then
+        # Attendre l'arrêt propre (20 s max) : couper H2 en pleine écriture corrompt la base.
+        for _ in $(seq 1 20); do
+            kill -0 "$PID" 2>/dev/null || break
+            sleep 1
+        done
+        kill -0 "$PID" 2>/dev/null && kill -9 "$PID" 2>/dev/null
         echo "Aplimath arrêté."
     else
         echo "Aplimath ne tournait pas."

@@ -42,7 +42,7 @@
                                 <polygon x-bind:points="current.points" fill="none" stroke="#212529" stroke-width="6" stroke-linejoin="round" x-show="current.shape !== 'cercle' && current.shape !== 'ovale'"></polygon>
                             </g>
                             <text x="130" y="130" text-anchor="middle" dominant-baseline="central" font-size="22" font-weight="bold" fill="#495057"
-                                  x-show="current.sides >= 6" x-text="current.sides + ' côtés'"></text>
+                                  x-show="current.sides >= 5" x-text="current.sides + ' côtés'"></text>
                         </svg>
                     </div>
                     <div class="text-danger fw-bold mb-2" x-show="wrong">Mauvaise réponse, essayez encore !</div>

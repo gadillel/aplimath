@@ -64,14 +64,16 @@
                     <i class="bi bi-lightning-charge-fill me-2"></i>Physique
                 </a>
             </li>
-            <li class="nav-item">
-                <a class="nav-link ${(active == 'statistique')?then('active', '')}" href="#">
-                    <i class="bi bi-bar-chart-fill me-2"></i>Statistique
-                </a>
-            </li>
         </ul>
         <div class="mt-auto border-top">
             <ul class="nav flex-column py-3">
+                <#if (userLogin!'') == 'admin'>
+                <li class="nav-item">
+                    <a class="nav-link ${(active == 'comptes')?then('active', '')}" href="/comptes">
+                        <i class="bi bi-person-fill me-2"></i>Comptes
+                    </a>
+                </li>
+                </#if>
                 <li class="nav-item">
                     <a class="nav-link ${(active == 'bd')?then('active', '')}" href="/bd">
                         <i class="bi bi-database-fill me-2"></i>BD

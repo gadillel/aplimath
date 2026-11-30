@@ -22,6 +22,12 @@ fi
 
 echo "Installation dans $DEST ..."
 mkdir -p "$DEST" "$APPS" "$ICONS"
+# Copie de sécurité de la base (comptes, scores) avant toute mise à jour
+if [ -f "$DEST/data/aplimath.mv.db" ]; then
+    mkdir -p "$DEST/data/old"
+    cp "$DEST/data/aplimath.mv.db" "$DEST/data/old/avant-mise-a-jour.mv.db"
+    echo "Base actuelle sauvegardée dans $DEST/data/old/avant-mise-a-jour.mv.db"
+fi
 # Remplacer le programme ; ne jamais toucher à data/ (comptes, scores, avatars)
 rm -rf "$DEST/app" "$DEST/jre"
 tar -xzf "$SRC/aplimath.tar.gz" -C "$DEST"

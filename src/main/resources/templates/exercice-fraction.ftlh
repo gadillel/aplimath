@@ -1,6 +1,14 @@
 <#import "layout.ftlh" as layout>
 <@layout.page title="${title}" active="algebre">
-<div x-data="exerciceFraction(${questionsJson}, '${mode}', ${seconde}, ${marathon?c})">    <div class="row justify-content-center">
+<div x-data="exerciceFraction(${questionsJson}, '${mode}', ${seconde}, ${marathon?c})">
+    <template x-if="astuce">
+        <div class="position-fixed bottom-0 start-50 translate-middle-x mb-3 alert alert-success fw-bold shadow-lg text-center"
+             style="z-index: 1080;" role="status">
+            <i class="bi bi-stars me-1"></i>Bravo pour l'astuce !
+            <div class="small fw-normal">Tu as gardé le plus grand dénominateur.</div>
+        </div>
+    </template>
+    <div class="row justify-content-center">
         <div class="col-md-8 col-lg-6">
 
             <div class="d-flex justify-content-between align-items-center mb-3">
@@ -80,7 +88,7 @@
                                            x-bind:disabled="blocked" placeholder="?" aria-label="Dénominateur de la 2e fraction">
                                 </div>
                             </div>
-                            <div class="d-flex align-items-center justify-content-center gap-3">
+                            <div class="d-flex align-items-center justify-content-center gap-3 flex-wrap">
                                 <span class="display-6 fw-bold">=</span>
                                 <div class="d-flex flex-column align-items-center frac-input frac-petite">
                                     <input type="text" class="form-control form-control-lg text-center" x-model="etapes[4]" inputmode="numeric" autocomplete="off"
@@ -89,7 +97,29 @@
                                     <input type="text" class="form-control form-control-lg text-center" x-model="etapes[5]" inputmode="numeric" autocomplete="off"
                                            x-bind:disabled="blocked" placeholder="?" aria-label="Dénominateur du résultat">
                                 </div>
+                                 <template x-if="simplifiableEffectif">
+                                     <div class="d-flex align-items-center gap-2">
+                                        <span class="display-6 fw-bold">=</span>
+                                        <template x-if="current.sd === 1">
+                                            <input type="text" class="form-control form-control-lg text-center" x-model="etapes[6]"
+                                                   inputmode="numeric" autocomplete="off" style="width: 90px;"
+                                                   x-bind:disabled="blocked" placeholder="?" aria-label="Résultat simplifié (nombre entier)">
+                                        </template>
+                                        <template x-if="current.sd !== 1">
+                                            <div class="d-flex flex-column align-items-center frac-input frac-petite">
+                                                <input type="text" class="form-control form-control-lg text-center" x-model="etapes[6]" inputmode="numeric" autocomplete="off"
+                                                       x-bind:disabled="blocked" placeholder="?" aria-label="Numérateur du résultat simplifié">
+                                                <div class="frac-bar"></div>
+                                                <input type="text" class="form-control form-control-lg text-center" x-model="etapes[7]" inputmode="numeric" autocomplete="off"
+                                                       x-bind:disabled="blocked" placeholder="?" aria-label="Dénominateur du résultat simplifié">
+                                            </div>
+                                        </template>
+                                    </div>
+                                </template>
                             </div>
+                             <div class="text-success fw-bold mt-2" x-show="simplifiableEffectif">
+                                 Simplification possible<span x-show="current.sd === 1"> : écris le nombre entier</span>.
+                             </div>
                         </div>
                         <button type="submit" class="btn btn-primary w-100" x-bind:disabled="blocked">Valider</button>
                     </form>
@@ -172,13 +202,15 @@
             index: 0,
             answer: '',
             answerDen: '',
-            etapes: ['', '', '', '', '', ''],
+            etapes: ['', '', '', '', '', '', '', ''],
             correct: 0,
             elapsed: 0,
             timer: null,
             finished: false,
             wrong: false,
             blocked: false,
+            astuce: false,
+            astuceTimer: null,
             attemptsLeft: mode === 'chrono' ? 1 : 3,
 
             init() {
@@ -206,11 +238,24 @@
 
             get consigne() {
                 if (this.current.k === 'lire') return this.current.den ? 'Quelle fraction de la tarte est coloriée ?' : 'Combien de parts de la tarte sont coloriées ?';
-                return 'Mets les deux fractions au même dénominateur, puis additionne-les.';
+                return this.simplifiableEffectif
+                    ? 'Mets les deux fractions au même dénominateur, additionne-les, puis simplifie le résultat.'
+                    : 'Mets les deux fractions au même dénominateur, puis additionne-les.';
             },
 
             get avecDen() {
                 return this.current.k === 'addition' || this.current.den === true;
+            },
+
+            // La simplification est demandée si la somme de référence se simplifie, mais aussi
+            // si l'élève écrit le résultat sous une forme réductible (10/8 pour 5/4).
+            get simplifiableEffectif() {
+                if (this.current.k !== 'addition') return false;
+                if (this.current.simplifiable) return true;
+                const a = String(this.etapes[4] ?? '').trim();
+                const b = String(this.etapes[5] ?? '').trim();
+                return a !== '' && b !== '' && /^\d+$/.test(a) && /^\d+$/.test(b)
+                    && Number(b) > 0 && this.pgcd(Number(a), Number(b)) > 1;
             },
 
             get figure() {
@@ -232,6 +277,17 @@
                         + x1 + ',' + y1 + ' Z" fill="' + fill(i) + '" stroke="#212529" stroke-width="3"/>';
                 }
                 return '<svg width="' + taille + '" height="' + taille + '" viewBox="0 0 200 200">' + parts + '</svg>';
+            },
+
+            pgcd(a, b) {
+                a = Math.abs(a);
+                b = Math.abs(b);
+                while (b) {
+                    const t = a % b;
+                    a = b;
+                    b = t;
+                }
+                return a;
             },
 
             focusInput() {
@@ -289,32 +345,68 @@
             },
 
             /*
-             * Niveau 3 : a/da + b/db = n1/d1 + n2/d2 = nr/dr.
+             * Niveau 3 : a/da + b/db = n1/d1 + n2/d2 = nr/dr, puis éventuellement = ns/ds.
              * Chaque fraction transformée doit être égale à celle de départ, avec le même dénominateur
-             * pour les deux (6/8 + 4/8 ou 3/4 + 2/4 pour 3/4 + 1/2) ; le résultat doit être égal à la somme,
-             * simplifié ou non. Seuls les groupes faux sont effacés après une erreur.
+             * pour les deux (6/8 + 4/8 ou 3/4 + 2/4 pour 3/4 + 1/2) ; nr/dr doit être égal à la somme.
+             * La simplification (ns/ds) est demandée si la somme de référence se simplifie, ou si le
+             * résultat écrit par l'élève est lui-même réductible (10/8 pour 5/4) : un seul champ
+             * quand le résultat est un nombre entier (sd = 1), sinon la fraction irréductible.
+             * Seuls les groupes faux sont effacés après une erreur.
              */
             submitAddition() {
                 const v = this.etapes.map(x => String(x ?? '').replace(/\s/g, ''));
-                if (v.some(x => x === '')) return;
-                if (v.some(x => !/^\d+$/.test(x))) {
+                const q = this.current;
+                if (v.slice(0, 6).some(x => x === '')) return;
+                const simplifie = q.simplifiable
+                    || (Number(v[5]) > 0 && this.pgcd(Number(v[4]), Number(v[5])) > 1);
+                if (simplifie) {
+                    if (q.sd === 1) {
+                        if (v[6] === '') return;
+                    } else if (v[6] === '' || v[7] === '') {
+                        return;
+                    }
+                }
+                const utilises = simplifie ? (q.sd === 1 ? [0, 1, 2, 3, 4, 5, 6] : [0, 1, 2, 3, 4, 5, 6, 7]) : [0, 1, 2, 3, 4, 5];
+                if (utilises.some(i => !/^\d+$/.test(v[i]))) {
                     this.verdict(false, [0, 1, 2]);
                     return;
                 }
                 const [n1, d1, n2, d2, nr, dr] = v.map(Number);
-                const q = this.current;
                 const egal = (n, d, a, b) => d > 0 && n * b === a * d;
+                const sommeN = q.a * q.db + q.b * q.da;
+                const sommeD = q.da * q.db;
                 const faux = [];
                 if (!egal(n1, d1, q.a, q.da)) faux.push(0);
                 if (!egal(n2, d2, q.b, q.db) || d1 !== d2) faux.push(1);
-                if (!egal(nr, dr, q.a * q.db + q.b * q.da, q.da * q.db)) faux.push(2);
-                this.verdict(faux.length === 0, faux);
+                if (!egal(nr, dr, sommeN, sommeD)) faux.push(2);
+                if (simplifie) {
+                    const okSimple = q.sd === 1
+                        ? Number(v[6]) === q.sn
+                        : Number(v[6]) === q.sn && Number(v[7]) === q.sd;
+                    if (!okSimple) faux.push(3);
+                }
+                // Astuce : le résultat est juste et l'élève a gardé le plus grand dénominateur
+                // (une seule fraction à transformer), au lieu de tout mettre sur un multiple commun.
+                const astuce = faux.length === 0 && d1 === d2 && (d1 === q.da || d1 === q.db);
+                this.verdict(faux.length === 0, faux, astuce);
             },
 
-            verdict(ok, groupesFaux = [0, 1, 2]) {
+            // Affiche brièvement « Bravo pour l'astuce ! » (message flottant, sans bloquer la question suivante).
+            afficherAstuce() {
+                this.astuce = true;
+                if (this.astuceTimer) clearTimeout(this.astuceTimer);
+                this.astuceTimer = setTimeout(() => {
+                    this.astuce = false;
+                }, 2200);
+            },
+
+            verdict(ok, groupesFaux = [0, 1, 2, 3], astuce = false) {
                 if (ok) {
                     this.correct++;
                     Champs.bip(true);
+                    if (astuce) {
+                        this.afficherAstuce();
+                    }
                     this.next();
                 } else {
                     this.attemptsLeft--;
@@ -342,7 +434,7 @@
             next() {
                 this.answer = '';
                 this.answerDen = '';
-                this.etapes = ['', '', '', '', '', ''];
+                this.etapes = ['', '', '', '', '', '', '', ''];
                 this.blocked = false;
                 if (this.mode !== 'chrono') {
                     this.attemptsLeft = 3;

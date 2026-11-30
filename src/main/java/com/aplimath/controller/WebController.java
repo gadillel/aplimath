@@ -31,6 +31,8 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Random;
 import java.util.Set;
+import java.util.function.Function;
+import java.util.function.Supplier;
 
 @Controller
 public class WebController {
@@ -126,8 +128,32 @@ public class WebController {
             stat.put("best", s.stream().mapToInt(Score::getScore).max().orElse(0));
             stat.put("attempts", s.size());
             stat.put("average", Math.round(s.stream().mapToInt(Score::getScore).average().orElse(0)));
+            // Liste triée par date décroissante : le premier score daté est le plus récent.
+            java.time.LocalDateTime derniere = s.stream().map(Score::getDate)
+                    .filter(java.util.Objects::nonNull).findFirst().orElse(null);
+            stat.put("derniereDate", derniere);
+            stat.put("derniereFois", derniere == null ? "" : derniere.format(DATE_HEURE));
             exercicesStats.add(stat);
         }
+        exercicesStats.sort(java.util.Comparator.comparing(
+                (Map<String, Object> st) -> (java.time.LocalDateTime) st.get("derniereDate"),
+                java.util.Comparator.nullsLast(java.util.Comparator.reverseOrder())));
+        exercicesStats.forEach(st -> st.remove("derniereDate"));
+        // Historique : chaque exercice fait, du plus récent au plus ancien.
+        List<Map<String, Object>> historique = new ArrayList<>();
+        for (Score sc : scores) {
+            Map<String, Object> h = new HashMap<>();
+            h.put("jour", sc.getDate() == null ? "" : sc.getDate().format(JOUR));
+            h.put("heure", sc.getDate() == null ? "" : sc.getDate().format(HEURE));
+            h.put("menue", sc.getExercice().getMenue());
+            h.put("niveau1", sc.getExercice().getNiveau1());
+            h.put("niveau2", sc.getExercice().getNiveau2());
+            h.put("niveau3", sc.getExercice().getNiveau3());
+            h.put("marathon", isMarathon(sc.getExercice()));
+            h.put("score", sc.getScore());
+            historique.add(h);
+        }
+        model.addAttribute("historique", historique);
         List<Score> notesSur10 = scores.stream().filter(sc -> !isMarathon(sc.getExercice())).toList();
         List<Score> marathons = scores.stream().filter(sc -> isMarathon(sc.getExercice())).toList();
         model.addAttribute("exercicesStats", exercicesStats);
@@ -138,13 +164,18 @@ public class WebController {
         model.addAttribute("averageScore", Math.round(notesSur10.stream().mapToInt(Score::getScore).average().orElse(0)));
         model.addAttribute("hasMarathon", !marathons.isEmpty());
         model.addAttribute("bestMarathon", marathons.stream().mapToInt(Score::getScore).max().orElse(0));
-        model.addAttribute("lastActivity", scores.isEmpty() ? null : scores.get(0).getDate()
-                .format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")));
+        model.addAttribute("lastActivity", scores.isEmpty() || scores.get(0).getDate() == null ? null
+                : scores.get(0).getDate().format(DATE_HEURE));
         model.addAttribute("userLogin", session.getAttribute("userLogin"));
         model.addAttribute("userPrenom", session.getAttribute("userPrenom"));
         model.addAttribute("userLogo", session.getAttribute("userLogo"));
         return "index";
     }
+
+    private static final DateTimeFormatter DATE_HEURE = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
+    private static final DateTimeFormatter JOUR =
+            DateTimeFormatter.ofPattern("EEE dd/MM/yyyy", java.util.Locale.FRENCH);
+    private static final DateTimeFormatter HEURE = DateTimeFormatter.ofPattern("HH:mm");
 
     private static boolean isMarathon(Exercice exercice) {
         return "marathon".equals(exercice.getNiveau3());
@@ -229,11 +260,17 @@ public class WebController {
     @GetMapping("/algebre/fraction")
     public String fraction(@RequestParam(required = false) Integer niveau,
                            Model model, HttpSession session) {
+        if (niveau != null && (niveau < 1 || niveau > 3)) {
+            niveau = 1;
+        }
         return operationPage("Algèbre", "fraction", niveau, model, session);
     }
 
     @GetMapping("/algebre/fraction/lecon")
     public String leconFraction(@RequestParam(defaultValue = "1") int niveau, Model model, HttpSession session) {
+        if (niveau < 1 || niveau > 3) {
+            niveau = 1;
+        }
         return lecon("fraction", niveau, model, session);
     }
 
@@ -246,6 +283,7 @@ public class WebController {
         if (niveau < 1 || niveau > 3) {
             niveau = 1;
         }
+        int niveauFinal = niveau;
         boolean marathon = mode.equals("marathon");
         if (!mode.equals("libre") && !mode.equals("chrono") && !marathon) {
             mode = "libre";
@@ -253,8 +291,9 @@ public class WebController {
         Random random = new Random();
         int count = marathon ? 100 : 10;
         List<Map<String, Object>> questions = new ArrayList<>();
+        List<String> recentes = new ArrayList<>();
         for (int i = 0; i < count; i++) {
-            questions.add(fractionQuestion(niveau, random));
+            questions.add(questionSansRepetition(recentes, () -> fractionQuestion(niveauFinal, random), this::fractionCle));
         }
         if (marathon) {
             mode = "chrono";
@@ -278,13 +317,14 @@ public class WebController {
      * Niveau 2 : même tarte, l'élève écrit le numérateur et le dénominateur ("den" = true).
      * Niveau 3 : a/da + b/db avec des dénominateurs 2, 3 ou 4 (k = "addition") ; "answer"/"d" est le résultat
      * au plus petit dénominateur commun, mais l'élève peut donner n'importe quelle fraction égale (non simplifiée).
-     * "answer" est le numérateur attendu, "d" le dénominateur.
+     * La simplification est demandée si le résultat est simplifiable ("simplifiable"), mais aussi si l'élève
+     * écrit le résultat sous une forme réductible (10/8 pour 5/4) : "sn"/"sd" est alors la fraction
+     * irréductible ("sd" = 1 pour un entier, à écrire dans une seule case).
      */
     private Map<String, Object> fractionQuestion(int niveau, Random random) {
         Map<String, Object> q = new HashMap<>();
-        int d = 2 + random.nextInt(9);
         if (niveau <= 2) {
-            d = 2 + random.nextInt(3);
+            int d = 2 + random.nextInt(3);
             int n = 1 + random.nextInt(d - 1);
             q.put("k", "lire");
             // Niveau 2 : le dénominateur est aussi à écrire.
@@ -293,7 +333,7 @@ public class WebController {
             q.put("d", d);
             q.put("answer", n);
         } else {
-            // a/da + b/db avec da, db parmi 2, 3, 4 et chaque fraction strictement inférieure à 1.
+            // Niveau 3 : a/da + b/db avec da, db parmi 2, 3, 4 et chaque fraction strictement inférieure à 1.
             // Dénominateurs différents : l'élève doit d'abord transformer les deux fractions.
             int da = 2 + random.nextInt(3);
             int db;
@@ -305,13 +345,21 @@ public class WebController {
             int b = 1 + random.nextInt(db - 1);
             // Résultat de référence au plus petit dénominateur commun ; toute fraction égale est acceptée.
             int den = da * db / pgcd(da, db);
+            int somme = a * (den / da) + b * (den / db);
+            int g = pgcd(somme, den);
             q.put("k", "addition");
             q.put("a", a);
             q.put("da", da);
             q.put("b", b);
             q.put("db", db);
-            q.put("answer", a * (den / da) + b * (den / db));
+            q.put("answer", somme);
             q.put("d", den);
+            // La simplification est demandée si le résultat se simplifie, mais aussi si l'élève
+            // écrit le résultat sous une forme réductible (10/8 pour 5/4, cf. simplifiableEffectif).
+            // "sd" = 1 : le résultat est un nombre entier (une seule case à remplir).
+            q.put("simplifiable", g > 1);
+            q.put("sn", somme / g);
+            q.put("sd", den / g);
         }
         return q;
     }
@@ -320,12 +368,76 @@ public class WebController {
         return b == 0 ? a : pgcd(b, a % b);
     }
 
+    /**
+     * Clé d'identité d'une question de fraction : n/d (+ den) pour la tarte, a/da + b/db pour le
+     * niveau 3 (les deux termes triés, l'addition étant commutative).
+     */
+    private String fractionCle(Map<String, Object> q) {
+        if ("addition".equals(q.get("k"))) {
+            int a = (int) q.get("a");
+            int da = (int) q.get("da");
+            int b = (int) q.get("b");
+            int db = (int) q.get("db");
+            if (da > db || (da == db && a > b)) {
+                int t = a;
+                a = b;
+                b = t;
+                t = da;
+                da = db;
+                db = t;
+            }
+            return "addition:" + a + "/" + da + "+" + b + "/" + db;
+        }
+        return "lire:" + q.get("n") + "/" + q.get("d") + (Boolean.TRUE.equals(q.get("den")) ? ":den" : "");
+    }
+
+    /**
+     * Tire une question sans reproposer la précédente ni celle d'avant : garde en mémoire les 3 dernières
+     * questions (clés) et relance tant que la question tirée est identique à l'une des 2 dernières.
+     * L'abandon après 50 essais évite une boucle infinie quand très peu de questions distinctes existent.
+     */
+    private Map<String, Object> questionSansRepetition(List<String> recentes,
+                                                       Supplier<Map<String, Object>> generateur,
+                                                       Function<Map<String, Object>, String> cle) {
+        Map<String, Object> question;
+        String c;
+        int essais = 0;
+        do {
+            question = generateur.get();
+            c = cle.apply(question);
+            essais++;
+        } while (essais < 50 && estDansLesDeuxDernieres(recentes, c));
+        recentes.add(c);
+        if (recentes.size() > 3) {
+            recentes.remove(0);
+        }
+        return question;
+    }
+
+    /** Vrai si la clé est celle de la dernière question tirée ou de celle d'avant (mémoire des 3 dernières). */
+    private boolean estDansLesDeuxDernieres(List<String> recentes, String cle) {
+        int taille = recentes.size();
+        return (taille >= 1 && cle.equals(recentes.get(taille - 1)))
+                || (taille >= 2 && cle.equals(recentes.get(taille - 2)));
+    }
+
     @GetMapping("/physique")
     public String physique(Model model, HttpSession session) {
         model.addAttribute("userLogin", session.getAttribute("userLogin"));
         model.addAttribute("userPrenom", session.getAttribute("userPrenom"));
         model.addAttribute("userLogo", session.getAttribute("userLogo"));
         return "physique";
+    }
+
+    // Centrale nucléaire : schéma animé (réacteur, générateur de vapeur, turbine, alternateur, ligne THT).
+    @GetMapping("/physique/nucleaire")
+    public String nucleaire(@RequestParam(required = false) String onglet, Model model, HttpSession session) {
+        // Onglets : « apprendre » (sans score ni conséquence) ou « jeu1 » (jeu niveau 1, éliminé à 0 point)
+        model.addAttribute("onglet", "jeu1".equals(onglet) ? "jeu1" : "apprendre");
+        model.addAttribute("userLogin", session.getAttribute("userLogin"));
+        model.addAttribute("userPrenom", session.getAttribute("userPrenom"));
+        model.addAttribute("userLogo", session.getAttribute("userLogo"));
+        return "nucleaire";
     }
 
     @GetMapping("/physique/mesure")
@@ -371,6 +483,7 @@ public class WebController {
         if (niveau < 1 || niveau > 3) {
             niveau = 1;
         }
+        int niveauFinal = niveau;
         boolean marathon = mode.equals("marathon");
         if (!mode.equals("libre") && !mode.equals("chrono") && !marathon) {
             mode = "libre";
@@ -378,8 +491,10 @@ public class WebController {
         Random random = new Random();
         int count = marathon ? 100 : 10;
         List<Map<String, Object>> questions = new ArrayList<>();
+        List<String> recentes = new ArrayList<>();
         for (int i = 0; i < count; i++) {
-            questions.add(mesureQuestion(niveau, random));
+            questions.add(questionSansRepetition(recentes, () -> mesureQuestion(niveauFinal, random),
+                    q -> q.get("from") + "->" + q.get("to") + ":" + q.get("v")));
         }
         if (marathon) {
             mode = "chrono";
@@ -492,10 +607,36 @@ public class WebController {
     @GetMapping("/geometrie/forme")
     public String forme(@RequestParam(required = false) Integer niveau,
                         Model model, HttpSession session) {
+        // Les formes n'ont que deux niveaux : 1 (simples) et 2 (avancées).
+        if (niveau != null && (niveau < 1 || niveau > 2)) {
+            niveau = 2;
+        }
         String view = operationPage("Géométrie", "forme", niveau, model, session);
         model.addAttribute("formeN1Labels", List.of(FORME_N1_LABELS));
         model.addAttribute("formeN2Labels", List.of(FORME_N2_LABELS));
         return view;
+    }
+
+    @GetMapping("/geometrie/forme/lecon")
+    public String leconForme(@RequestParam(defaultValue = "1") int niveau, Model model, HttpSession session) {
+        if (niveau < 1 || niveau > 2) {
+            niveau = 2;
+        }
+        String view = lecon("forme", niveau, model, session);
+        model.addAttribute("formeN1Shapes", formesAvecPoints(FORME_N1_KEYS, FORME_N1_LABELS, FORME_N1_POINTS));
+        model.addAttribute("formeN2Shapes", formesAvecPoints(FORME_N2_KEYS, FORME_N2_LABELS, FORME_N2_POINTS));
+        return view;
+    }
+
+    private static List<Map<String, String>> formesAvecPoints(String[] keys, String[] labels, String[] points) {
+        List<Map<String, String>> formes = new ArrayList<>();
+        for (int i = 0; i < keys.length; i++) {
+            formes.add(Map.of(
+                    "key", keys[i],
+                    "label", labels[i],
+                    "points", points[i] == null ? "" : points[i]));
+        }
+        return formes;
     }
 
     @GetMapping("/heure")
@@ -585,7 +726,7 @@ public class WebController {
 
     private String saveChrono(String operation, Long id, int duree, int niveau, HttpSession session) {
         String login = (String) session.getAttribute("userLogin");
-        String back = "redirect:/algebre/" + operation + "?niveau=" + (niveau >= 1 && niveau <= 3 ? niveau : 1);
+        String back = "redirect:/algebre/" + operation + "?niveau=" + (niveau >= 1 && niveau <= 4 ? niveau : 1);
         if (!"admin".equals(login)) {
             return back;
         }
@@ -860,11 +1001,16 @@ public class WebController {
                                 @RequestParam(defaultValue = "4") int seconde,
                                 Model model,
                                 HttpSession session) throws JsonProcessingException {
+        // Les formes n'ont que deux niveaux : 1 (simples) et 2 (avancées).
+        if (niveau < 1 || niveau > 2) {
+            niveau = 2;
+        }
+        int niveauFinal = niveau;
         boolean marathon = mode.equals("marathon");
         if (!mode.equals("libre") && !mode.equals("chrono") && !marathon) {
             mode = "libre";
         }
-        boolean advanced = niveau >= 2;
+        boolean advanced = niveauFinal >= 2;
         String[] shapeKeys = advanced ? FORME_N2_KEYS : FORME_N1_KEYS;
         String[] shapeLabels = advanced ? FORME_N2_LABELS : FORME_N1_LABELS;
         String[] shapePoints = advanced ? FORME_N2_POINTS : FORME_N1_POINTS;
@@ -872,38 +1018,41 @@ public class WebController {
         Random random = new Random();
         int count = marathon ? 100 : 10;
         List<Map<String, Object>> questions = new ArrayList<>();
+        List<String> recentes = new ArrayList<>();
         for (int i = 0; i < count; i++) {
-            int shape = random.nextInt(shapeKeys.length);
-            int rotation = rotatable.contains(shapeKeys[shape]) ? random.nextInt(360) : 0;
-            List<String> choices;
-            int answer;
-            if (advanced) {
-                choices = new ArrayList<>();
-                choices.add(shapeLabels[shape]);
-                List<Integer> others = new ArrayList<>();
-                for (int j = 0; j < shapeKeys.length; j++) {
-                    if (j != shape) {
-                        others.add(j);
+            questions.add(questionSansRepetition(recentes, () -> {
+                int shape = random.nextInt(shapeKeys.length);
+                int rotation = rotatable.contains(shapeKeys[shape]) ? random.nextInt(360) : 0;
+                List<String> choices;
+                int answer;
+                if (advanced) {
+                    choices = new ArrayList<>();
+                    choices.add(shapeLabels[shape]);
+                    List<Integer> others = new ArrayList<>();
+                    for (int j = 0; j < shapeKeys.length; j++) {
+                        if (j != shape) {
+                            others.add(j);
+                        }
                     }
+                    Collections.shuffle(others, random);
+                    for (int j = 0; j < 3; j++) {
+                        choices.add(shapeLabels[others.get(j)]);
+                    }
+                    Collections.shuffle(choices, random);
+                    answer = choices.indexOf(shapeLabels[shape]);
+                } else {
+                    choices = new ArrayList<>(List.of(shapeLabels));
+                    answer = shape;
                 }
-                Collections.shuffle(others, random);
-                for (int j = 0; j < 3; j++) {
-                    choices.add(shapeLabels[others.get(j)]);
-                }
-                Collections.shuffle(choices, random);
-                answer = choices.indexOf(shapeLabels[shape]);
-            } else {
-                choices = new ArrayList<>(List.of(shapeLabels));
-                answer = shape;
-            }
-            Map<String, Object> question = new HashMap<>();
-            question.put("shape", shapeKeys[shape]);
-            question.put("points", shapePoints[shape]);
-            question.put("rotation", rotation);
-            question.put("sides", shapePoints[shape] == null ? 0 : shapePoints[shape].trim().split("\\s+").length);
-            question.put("choices", choices);
-            question.put("answer", answer);
-            questions.add(question);
+                Map<String, Object> question = new HashMap<>();
+                question.put("shape", shapeKeys[shape]);
+                question.put("points", shapePoints[shape]);
+                question.put("rotation", rotation);
+                question.put("sides", shapePoints[shape] == null ? 0 : shapePoints[shape].trim().split("\\s+").length);
+                question.put("choices", choices);
+                question.put("answer", answer);
+                return question;
+            }, q -> (String) q.get("shape")));
         }
         if (marathon) {
             mode = "chrono";
@@ -932,20 +1081,23 @@ public class WebController {
         if (niveau < 1 || niveau > 4) {
             niveau = 1;
         }
+        int niveauFinal = niveau;
         boolean marathon = mode.equals("marathon");
         if (!mode.equals("libre") && !mode.equals("chrono") && !marathon) {
             mode = "libre";
         }
         Random random = new Random();
         int count = marathon ? 100 : 10;
-        int minuteStep = niveau == 2 ? 1 : 5;
+        int minuteStep = niveauFinal == 2 ? 1 : 5;
         List<Map<String, Object>> questions = new ArrayList<>();
+        List<String> recentes = new ArrayList<>();
         for (int i = 0; i < count; i++) {
-            int h = 1 + random.nextInt(12);
-            int m = minuteStep * random.nextInt(60 / minuteStep);
-            if (niveau == 3 || niveau == 4) {
-                questions.add(Map.of("h", h, "m", m));
-            } else {
+            questions.add(questionSansRepetition(recentes, () -> {
+                int h = 1 + random.nextInt(12);
+                int m = minuteStep * random.nextInt(60 / minuteStep);
+                if (niveauFinal == 3 || niveauFinal == 4) {
+                    return Map.of("h", h, "m", m);
+                }
                 String correct = timeLabel(h, m);
                 Set<String> used = new HashSet<>();
                 used.add(correct);
@@ -957,8 +1109,8 @@ public class WebController {
                 List<String> choices = new ArrayList<>(used);
                 Collections.shuffle(choices, random);
                 int answer = choices.indexOf(correct);
-                questions.add(Map.of("h", h, "m", m, "choices", choices, "answer", answer));
-            }
+                return Map.of("h", h, "m", m, "choices", choices, "answer", answer);
+            }, q -> q.get("h") + "x" + q.get("m")));
         }
         if (marathon) {
             mode = "chrono";
@@ -989,6 +1141,7 @@ public class WebController {
         if (niveau < 1 || niveau > 3) {
             niveau = 1;
         }
+        int niveauFinal = niveau;
         boolean marathon = mode.equals("marathon");
         if (!mode.equals("libre") && !mode.equals("chrono") && !marathon) {
             mode = "libre";
@@ -996,67 +1149,77 @@ public class WebController {
         Random random = new Random();
         int count = marathon ? 100 : 10;
         List<Map<String, Object>> questions = new ArrayList<>();
+        List<String> recentes = new ArrayList<>();
         if (operation.equals("multiplication")) {
             boolean custom = customA != null && customB != null;
             for (int i = 0; i < count; i++) {
-                int a = custom ? customA
-                        : niveau == 1 ? 2 + random.nextInt(8)
-                        : niveau == 2 ? 10 + random.nextInt(90)
-                        : 100 + random.nextInt(900);
-                int b = custom ? customB : 2 + random.nextInt(8);
-                List<Map<String, Integer>> parts = new ArrayList<>();
-                int power = 1;
-                int tmp = a;
-                while (tmp > 0) {
-                    int digit = tmp % 10;
-                    int placeValue = digit * power;
-                    if (niveau > 1) {
-                        parts.add(Map.of("v", placeValue, "p", placeValue * b));
+                questions.add(questionSansRepetition(recentes, () -> {
+                    int a = custom ? customA
+                            : niveauFinal == 1 ? 2 + random.nextInt(8)
+                            : niveauFinal == 2 ? 10 + random.nextInt(90)
+                            : 100 + random.nextInt(900);
+                    int b = custom ? customB : 2 + random.nextInt(8);
+                    List<Map<String, Integer>> parts = new ArrayList<>();
+                    int power = 1;
+                    int tmp = a;
+                    while (tmp > 0) {
+                        int digit = tmp % 10;
+                        int placeValue = digit * power;
+                        if (niveauFinal > 1) {
+                            parts.add(Map.of("v", placeValue, "p", placeValue * b));
+                        }
+                        power *= 10;
+                        tmp /= 10;
                     }
-                    power *= 10;
-                    tmp /= 10;
-                }
-                int answer = a * b;
-                questions.add(Map.of("a", a, "b", b, "parts", parts, "answer", answer));
+                    return Map.of("a", a, "b", b, "parts", parts, "answer", a * b);
+                }, q -> Math.min((Integer) q.get("a"), (Integer) q.get("b"))
+                        + "x" + Math.max((Integer) q.get("a"), (Integer) q.get("b"))));
             }
         } else if (operation.equals("division")) {
             boolean custom = customA != null && customB != null;
             for (int i = 0; i < count; i++) {
-                int a;
-                int b;
-                if (custom) {
-                    a = customA;
-                    b = customB;
-                } else if (niveau == 1) {
-                    // Table de multiplication à l'envers : division exacte.
-                    b = 2 + random.nextInt(8);
-                    a = b * (2 + random.nextInt(8));
-                } else {
-                    b = 2 + random.nextInt(8);
-                    int min = niveau == 2 ? 10 : 100;
-                    int max = niveau == 2 ? 100 : 1000;
-                    // Le quotient doit être au moins b pour éviter les divisions triviales.
-                    a = Math.max(min, b * b) + random.nextInt(max - Math.max(min, b * b));
-                }
-                int q = a / b;
-                int r = a % b;
-                // Au niveau 1 (hors debug), division exacte d'une table : pas d'étapes intermédiaires.
-                List<Map<String, Object>> parts = custom || niveau > 1 ? divisionSteps(a, b) : List.of();
-                questions.add(Map.of("a", a, "b", b, "q", q, "r", r, "n", String.valueOf(a).length(), "parts", parts));
+                questions.add(questionSansRepetition(recentes, () -> {
+                    int a;
+                    int b;
+                    if (custom) {
+                        a = customA;
+                        b = customB;
+                    } else if (niveauFinal == 1) {
+                        // Table de multiplication à l'envers : division exacte.
+                        b = 2 + random.nextInt(8);
+                        a = b * (2 + random.nextInt(8));
+                    } else {
+                        b = 2 + random.nextInt(8);
+                        int min = niveauFinal == 2 ? 10 : 100;
+                        int max = niveauFinal == 2 ? 100 : 1000;
+                        // Le quotient doit être au moins b pour éviter les divisions triviales.
+                        a = Math.max(min, b * b) + random.nextInt(max - Math.max(min, b * b));
+                    }
+                    int q = a / b;
+                    int r = a % b;
+                    // Au niveau 1 (hors debug), division exacte d'une table : pas d'étapes intermédiaires.
+                    List<Map<String, Object>> parts = custom || niveauFinal > 1 ? divisionSteps(a, b) : List.of();
+                    return Map.of("a", a, "b", b, "q", q, "r", r, "n", String.valueOf(a).length(), "parts", parts);
+                }, q -> q.get("a") + "x" + q.get("b")));
             }
         } else {
-            int max = (int) Math.pow(10, niveau);
-            int min = (niveau == 1) ? 0 : (int) Math.pow(10, niveau - 1);
+            int max = (int) Math.pow(10, niveauFinal);
+            int min = (niveauFinal == 1) ? 0 : (int) Math.pow(10, niveauFinal - 1);
             for (int i = 0; i < count; i++) {
-                int a = min + random.nextInt(max - min);
-                int b = min + random.nextInt(max - min);
-                if (sign.equals("-") && b > a) {
-                    int tmp = a;
-                    a = b;
-                    b = tmp;
-                }
-                int answer = sign.equals("-") ? a - b : a + b;
-                questions.add(Map.of("a", a, "b", b, "answer", answer));
+                questions.add(questionSansRepetition(recentes, () -> {
+                    int a = min + random.nextInt(max - min);
+                    int b = min + random.nextInt(max - min);
+                    if (sign.equals("-") && b > a) {
+                        int tmp = a;
+                        a = b;
+                        b = tmp;
+                    }
+                    int answer = sign.equals("-") ? a - b : a + b;
+                    return Map.of("a", a, "b", b, "answer", answer);
+                }, q -> sign.equals("+")
+                        ? Math.min((Integer) q.get("a"), (Integer) q.get("b"))
+                        + "x" + Math.max((Integer) q.get("a"), (Integer) q.get("b"))
+                        : q.get("a") + "x" + q.get("b")));
             }
         }
         if (marathon) {
@@ -1122,7 +1285,7 @@ public class WebController {
     }
 
     private String lecon(String operation, int niveau, Model model, HttpSession session) {
-        model.addAttribute("niveau", niveau >= 1 && niveau <= 3 ? niveau : 1);
+        model.addAttribute("niveau", niveau >= 1 && niveau <= 4 ? niveau : 1);
         model.addAttribute("userLogin", session.getAttribute("userLogin"));
         model.addAttribute("userPrenom", session.getAttribute("userPrenom"));
         model.addAttribute("userLogo", session.getAttribute("userLogo"));

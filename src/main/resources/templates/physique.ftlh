@@ -22,6 +22,20 @@
             </div>
         </a>
     </div>
+    <div class="col-6 col-md-4 col-lg-3">
+        <a href="/physique/nucleaire" class="text-decoration-none">
+            <div class="card shadow-sm text-center h-100 operation-card">
+                <div class="card-body d-flex flex-column align-items-center justify-content-center">
+                    <div class="operation-icon bg-warning bg-opacity-10 text-warning">
+                        <i class="bi bi-radioactive"></i>
+                    </div>
+                    <h2 class="h5 mt-3 mb-0">Nucléaire</h2>
+                    <p class="text-muted small mt-1 mb-0">piloter une centrale</p>
+                    <p class="text-muted small mb-0">du réacteur à la ligne THT</p>
+                </div>
+            </div>
+        </a>
+    </div>
 </div>
 
 <style>

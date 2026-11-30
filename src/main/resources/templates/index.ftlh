@@ -62,6 +62,7 @@
                 <th class="text-center">Meilleur</th>
                 <th class="text-center">Moyenne</th>
                 <th class="text-center">Tentatives</th>
+                <th>Dernière fois</th>
             </tr>
             </thead>
             <tbody>
@@ -82,10 +83,11 @@
                 </td>
                 <td class="text-center"><#if stat.marathon>${stat.average} rép.<#else>${stat.average}/10</#if></td>
                 <td class="text-center">${stat.attempts}</td>
+                <td class="text-nowrap">${stat.derniereFois}</td>
             </tr>
             <#else>
             <tr>
-                <td colspan="7" class="text-center text-muted py-4">
+                <td colspan="8" class="text-center text-muted py-4">
                     Aucun exercice réalisé pour le moment.
                 </td>
             </tr>
@@ -94,4 +96,44 @@
         </table>
     </div>
 </div>
+
+<#if historique?has_content>
+<div class="card shadow-sm mt-4">
+    <div class="card-header bg-white fw-bold">Historique <span class="text-muted fw-normal small">(${historique?size} exercice<#if historique?size gt 1>s</#if> faits, du plus récent au plus ancien)</span></div>
+    <div class="table-responsive" style="max-height: 480px; overflow-y: auto;">
+        <table class="table table-sm table-hover mb-0">
+            <thead class="table-light" style="position: sticky; top: 0;">
+            <tr>
+                <th>Date</th>
+                <th>Heure</th>
+                <th>Menu</th>
+                <th>Exercice</th>
+                <th>Niveau</th>
+                <th>Mode</th>
+                <th class="text-center">Résultat</th>
+            </tr>
+            </thead>
+            <tbody>
+            <#list historique as h>
+            <tr>
+                <td class="text-nowrap">${h.jour}</td>
+                <td>${h.heure}</td>
+                <td>${h.menue}</td>
+                <td>${h.niveau1}</td>
+                <td>${h.niveau2}</td>
+                <td>${h.niveau3}</td>
+                <td class="text-center">
+                    <#if h.marathon>
+                    <span class="badge bg-info text-dark">${h.score} bonne<#if h.score gt 1>s</#if> rép.</span>
+                    <#else>
+                    <span class="badge ${(h.score < 7)?then('bg-danger', (h.score == 10)?then('bg-success', 'bg-warning'))}">${h.score}/10</span>
+                    </#if>
+                </td>
+            </tr>
+            </#list>
+            </tbody>
+        </table>
+    </div>
+</div>
+</#if>
 </@layout.page>

@@ -8,6 +8,9 @@ Installer ou mettre à jour
   2. Taper « bash », un espace, puis glisser le fichier installer.sh
      dans le terminal, et appuyer sur Entrée. Par exemple :
         bash /run/media/$USER/MACLE/aplimath/installer.sh
+     Ne pas double-cliquer sur installer.sh ni taper ./installer.sh :
+     une clé USB (FAT32/exFAT) ne garde pas le droit d'exécution des fichiers,
+     d'où l'erreur « Permission non accordée ». Avec « bash » devant, ça marche.
   3. Lancer « Primaire Maths » depuis le menu des applications.
      Le navigateur s'ouvre sur http://localhost:8080
 

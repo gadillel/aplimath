@@ -23,18 +23,30 @@
         <div class="d-flex flex-wrap gap-2">
             <a href="/geometrie/forme?niveau=1" class="btn" :class="niveau === 1 ? 'btn-primary' : 'btn-outline-primary'">Niveau 1 · formes simples</a>
             <a href="/geometrie/forme?niveau=2" class="btn" :class="niveau === 2 ? 'btn-primary' : 'btn-outline-primary'">Niveau 2 · formes avancées</a>
-            <a href="/geometrie/forme?niveau=3" class="btn" :class="niveau === 3 ? 'btn-primary' : 'btn-outline-primary'">Niveau 3 · bientôt</a>
         </div>
     </div>
 
-    <div class="text-muted small mb-3" x-show="niveau === 1 || niveau === 2" x-cloak>
+    <div class="text-muted small mb-3" x-cloak>
         <i class="bi bi-bounding-box-circles me-1"></i>
         Formes de cet exercice :
         <span x-show="niveau === 1"><#list formeN1Labels as s>${s}<#sep> · </#list></span>
         <span x-show="niveau === 2"><#list formeN2Labels as s>${s}<#sep> · </#list></span>
     </div>
 
-    <div class="row g-4" x-show="niveau === 1 || niveau === 2" x-cloak>
+    <div class="row g-4" x-cloak>
+        <div class="col-6 col-md-4 col-lg-3">
+            <a href="/geometrie/forme/lecon?niveau=${selectedNiveau}" class="text-decoration-none">
+                <div class="card shadow-sm text-center h-100 exercise-card border-info">
+                    <div class="card-body d-flex flex-column align-items-center justify-content-center">
+                        <div class="exercise-icon bg-info bg-opacity-10 text-info">
+                            <i class="bi bi-book"></i>
+                        </div>
+                        <h2 class="h6 mt-3 mb-1">Leçon</h2>
+                        <p class="text-muted small mb-0">revoir les formes</p>
+                    </div>
+                </div>
+            </a>
+        </div>
         <div class="col-6 col-md-4 col-lg-3">
             <a href="/geometrie/forme/exercice?niveau=${selectedNiveau}&mode=libre" class="text-decoration-none">
                 <div class="card shadow-sm text-center h-100 exercise-card">
@@ -131,20 +143,6 @@
                     <#else>
                     <p class="text-muted mb-0">Aucun score pour le moment. Lancez-vous !</p>
                     </#if>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <div class="row g-4" x-show="niveau === 3" x-cloak>
-        <div class="col-12">
-            <div class="card shadow-sm">
-                <div class="card-body text-center p-5">
-                    <div class="exercise-icon bg-secondary bg-opacity-10 text-secondary mx-auto mb-3">
-                        <i class="bi bi-tools"></i>
-                    </div>
-                    <h3 class="h5 mb-2">Bientôt disponible</h3>
-                    <p class="text-muted mb-0">Ce niveau est en cours de préparation.</p>
                 </div>
             </div>
         </div>

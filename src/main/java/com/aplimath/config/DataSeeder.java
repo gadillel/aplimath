@@ -211,6 +211,16 @@ public class DataSeeder {
                                 }
                             });
                 }
+                // Niveau 4 des fractions supprimé (la simplification est intégrée au niveau 3) :
+                // on nettoie les éventuelles lignes restantes des bases existantes, sauf si des
+                // scores y sont rattachés (clé étrangère : ne jamais perdre l'historique).
+                exerciceRepository.findByMenueAndNiveau1AndNiveau2("Algèbre", "fraction", "niveau 4")
+                        .stream().filter(ex -> scoreRepository.findByExerciceOrderByScoreDesc(ex).isEmpty())
+                        .forEach(exerciceRepository::delete);
+                // Niveau 3 des formes supprimé (simple placeholder, le niveau 2 est le plus avancé).
+                exerciceRepository.findByMenueAndNiveau1AndNiveau2("Géométrie", "forme", "niveau 3")
+                        .stream().filter(ex -> scoreRepository.findByExerciceOrderByScoreDesc(ex).isEmpty())
+                        .forEach(exerciceRepository::delete);
                 seedOperation(exerciceRepository, "Algèbre", "addition", additionVariants());
                 seedOperation(exerciceRepository, "Algèbre", "soustraction", soustractionVariants());
                 seedOperation(exerciceRepository, "Algèbre", "multiplication", multiplicationVariants());
@@ -310,7 +320,6 @@ public class DataSeeder {
 
     private String[][] formeVariants() {
         return new String[][]{
-                {"libre", "chrono 10s", "chrono 8s", "chrono 6s", "marathon"},
                 {"libre", "chrono 10s", "chrono 8s", "chrono 6s", "marathon"},
                 {"libre", "chrono 10s", "chrono 8s", "chrono 6s", "marathon"}
         };

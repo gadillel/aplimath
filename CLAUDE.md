@@ -14,7 +14,7 @@ The project's agent instructions live in `AGENTS.md` and are the source of truth
 
 ### Home page stats
 
-In `marathon` mode a score is a count of correct answers with no fixed maximum, not a mark out of 10. `WebController.index()` therefore computes the best and average marks from libre/chrono scores only and reports the marathon record separately. Keep that split when changing stats.
+In `marathon` mode a score is a count of correct answers with no fixed maximum, not a mark out of 10. `WebController.index()` therefore computes the best and average marks from libre/chrono scores only and reports the marathon record separately. Keep that split when changing stats. The per-exercise table also has a « Dernière fois » column (rows sorted most recent first), and an « Historique » card lists every score with day, time and result.
 
 ### Code layout
 
