@@ -21,7 +21,7 @@
                 <div class="fs-3 fw-bold font-monospace lh-1" id="horloge" title="jour et heure du jeu">0j 08h00</div>
                 <div class="d-flex align-items-center gap-1 mt-1">
                     <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" id="btnMoinsVite" title="ralentir (touche −)">−</button>
-                    <span class="small font-monospace" id="valTemps" title="vitesse du temps : + / − pour changer, Espace pour la pause">1 s = 10 min</span>
+                    <span class="small font-monospace" id="valTemps" title="vitesse du temps : + / − pour changer, Espace pour la pause">1 s = 1 min</span>
                     <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" id="btnPlusVite" title="accélérer (touche +)">+</button>
                 </div>
             </div>
@@ -31,9 +31,12 @@
             </div>
             <div class="vr d-none d-md-block"></div>
             <div><div class="small text-muted">Demande du réseau</div><strong class="fs-5"><span id="valDemande">0</span> MW</strong> <span class="small text-muted">(<span id="valDemandePct">0</span> %)</span></div>
-            <div><div class="small text-muted">Prévision</div><strong class="fs-5" id="valPrevision">0 MW</strong> <span class="small text-muted" id="valAlea"></span></div>
-            <div><div class="small text-muted">Ta production</div><strong class="fs-5"><span id="valProd">0</span> MW</strong> <span id="valZone" class="badge bg-success">0 %</span></div>
-            <div class="ms-auto text-center" id="blocPoints"<#if onglet == "apprendre"> hidden</#if>><div class="small text-muted">Points</div><span class="badge bg-primary fs-4" id="valPoints">10</span></div>
+            <div><div class="small text-muted">Ta production</div><strong class="fs-5"><span id="valProd">0</span> MW</strong> <span id="valZone" class="badge bg-success" title="écart avec la demande du réseau">0 %</span></div>
+            <div><div class="small text-muted">Prévision h+1</div><strong class="fs-5" id="valPrevision">0 MW</strong> <span class="small text-muted" id="valAlea"></span></div>
+            <div class="text-center" id="blocPoints"<#if onglet == "apprendre"> hidden</#if>><div class="small text-muted">Points</div><span class="badge bg-primary fs-4" id="valPoints">10</span></div>
+            <div class="ms-auto text-end" title="prévision des 6 prochaines heures">
+                <svg id="courbeMini" viewBox="0 0 760 190" preserveAspectRatio="none" class="d-block" style="width: 220px; height: 40px;" aria-hidden="true"></svg>
+            </div>
         </div>
     </div>
 </div>

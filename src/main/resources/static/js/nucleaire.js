@@ -150,8 +150,8 @@
     const JEU = svg.dataset.onglet === 'jeu1';           // false = onglet « Apprendre » : sans conséquence
     const JOURS = 15;                                    // durée d'une partie (onglet jeu)
     const POINTS_DEPART = 50;                            // onglet jeu : éliminé quand on retombe à 0
-    // Minutes de jeu par seconde réelle (un calcul par seconde)
-    const VITESSES = [{min: 1 / 60, nom: '1 s = 1 s'}, {min: 1, nom: '1 s = 1 min'}, {min: 10, nom: '1 s = 10 min'}];
+    // Minutes de jeu par seconde réelle (un calcul par seconde) : de 1 à 60 min, minute par minute
+    const VITESSES = Array.from({length: 60}, (_, i) => ({min: i + 1, nom: '1 s = ' + (i + 1) + ' min'}));
     const ZONE_VERTE = 5, ZONE_ROUGE = 15;               // écart production / demande (en % de 1 000 MW)
     const ALEA_MAX = 5;                                  // la demande reste à ±5 % de la prévision
     const VUE_PASSE = 36, VUE_AVENIR = 144;              // courbe : 6 h passées, 24 h de prévision
@@ -415,7 +415,7 @@
     let pression = P_NOM, vanne = false, chute = false;
     let points = POINTS_DEPART, dernierResultat = null;
     let minutes = 0;         // minutes de jeu écoulées dans la tranche t (0 à 10)
-    let iVitesse = VITESSES.length - 1;
+    let iVitesse = 0;   // le jeu démarre à 1 s = 1 min (on ne peut pas aller plus lentement)
     let enPause = true, fini = false, bulletinOuvert = false;
     let nbSoupape = 0, nbAar = 0, derniereSoupape = -99, tempete = false;
     const compte = {vert: 0, neutre: 0, rouge: 0};
@@ -575,22 +575,22 @@
     }
 
     // ---------- Courbe : passé (demande, production) et prévision des 24 h à venir ----------
-    function dessinerCourbe(svgCourbe, debut, fin, maintenant) {
-        const X0 = 40, LARG = 700, Y0 = 165, HAUT = 145, n = fin - debut;
+    function dessinerCourbe(svgCourbe, debut, fin, maintenant, mini) {
+        const X0 = mini ? 6 : 40, LARG = (mini ? 748 : 700), Y0 = 165, HAUT = 145, n = fin - debut;
         const x = tt => (X0 + (tt - debut) * LARG / n).toFixed(1), y = p => (Y0 - borne(p, 0, 110) * HAUT / 110).toFixed(1);
         let s = '';
         [0, 25, 50, 75, 100].forEach(p => {
             s += '<line x1="' + X0 + '" x2="' + (X0 + LARG) + '" y1="' + y(p) + '" y2="' + y(p) + '" stroke="#dee2e6"/>'
-                + '<text x="' + (X0 - 5) + '" y="' + (+y(p) + 4) + '" text-anchor="end" font-size="11" fill="#6c757d">' + p + '</text>';
+                + (mini ? '' : '<text x="' + (X0 - 5) + '" y="' + (+y(p) + 4) + '" text-anchor="end" font-size="11" fill="#6c757d">' + p + '</text>');
         });
         for (let tt = Math.max(0, debut); tt <= fin; tt++) {
             const m = 480 + tt * 10;
             if (m % 1440 === 480) {
                 s += '<line x1="' + x(tt) + '" x2="' + x(tt) + '" y1="' + (Y0 - HAUT - 5) + '" y2="' + Y0 + '" stroke="#adb5bd"/>'
-                    + '<text x="' + (+x(tt) + 3) + '" y="' + (Y0 - HAUT + 4) + '" font-size="10" fill="#6c757d">jour ' + Math.floor(m / 1440) + '</text>';
+                    + (mini ? '' : '<text x="' + (+x(tt) + 3) + '" y="' + (Y0 - HAUT + 4) + '" font-size="10" fill="#6c757d">jour ' + Math.floor(m / 1440) + '</text>');
             }
             if (m % 180 === 0) {
-                s += '<text x="' + x(tt) + '" y="' + (Y0 + 15) + '" text-anchor="middle" font-size="11" fill="#6c757d">' + (m % 1440 / 60) + 'h</text>';
+                s += mini ? '' : '<text x="' + x(tt) + '" y="' + (Y0 + 15) + '" text-anchor="middle" font-size="11" fill="#6c757d">' + (m % 1440 / 60) + 'h</text>';
             }
         }
         // Bande d'une suite de valeurs ±e
@@ -693,8 +693,8 @@
 
     // ---------- Affichage des valeurs ----------
     function afficher() {
-        const c = courant, m = c.meteo, mp = c.meteoPrev, tp = temperatures(), pc = Math.min(1, P / 100);
-        txt('horloge').textContent = horloge(t + minutes / 10, iVitesse === 0);
+        const tt = t + minutes / 10, c = calculerDemande(tt), m = c.meteo, mp = c.meteoPrev, tp = temperatures(), pc = Math.min(1, P / 100);
+        txt('horloge').textContent = horloge(t + minutes / 10);
         txt('valTemps').textContent = VITESSES[iVitesse].nom;
         txt('btnMoinsVite').disabled = iVitesse === 0;
         txt('btnPlusVite').disabled = iVitesse === VITESSES.length - 1;
@@ -703,8 +703,8 @@
         badge.className = 'badge fs-4 ' + (dernierResultat > 0 ? 'bg-success' : dernierResultat < 0 ? 'bg-danger' : 'bg-secondary');
         txt('valDemande').textContent = mw(c.demande);
         txt('valDemandePct').textContent = virgule(c.demande, 1);
-        txt('valPrevision').textContent = mw(c.prev) + ' MW';
-        txt('valAlea').textContent = '(' + signe(c.ecart) + ' %)';
+        txt('valPrevision').textContent = mw(prevision(tt + TOURS_PAR_HEURE)) + ' MW';
+        txt('valAlea').textContent = '(±' + ALEA_MAX + ' %)';
         const ecart = P - c.demande, zone = Math.abs(ecart) <= ZONE_VERTE ? 'success' : Math.abs(ecart) > ZONE_ROUGE ? 'danger' : 'secondary';
         txt('valProd').textContent = mw(P);
         txt('valProd').className = 'text-' + zone;
@@ -776,6 +776,7 @@
         txt('lblVent').textContent = Math.round(m.vent) + ' km/h' + (m.vent >= 90 ? ' : arrêt' : '');
 
         dessinerCourbe(txt('courbe'), t - VUE_PASSE, t + VUE_AVENIR, t);
+        dessinerCourbe(txt('courbeMini'), t, t + 6 * TOURS_PAR_HEURE, t, true);
     }
 
     // ---------- Ciel : soleil, nuages, éoliennes ----------
